@@ -179,10 +179,13 @@ describe('import preview and commit', () => {
     const p = previewImport(repos, { csv }, now);
     expect(p.preset).toBe('pipeline');
     expect(p.total).toBe(7);
-    expect(p.counts).toEqual({ new: 3, duplicate: 3, error: 1 });
+    expect(p.counts).toEqual({ new: 3, merge: 1, duplicate: 2, error: 1 });
     expect(p.rows.find((r) => r.line === 3)?.duplicateOf?.name).toBe('the row on line 2');
     expect(p.rows.find((r) => r.line === 4)?.duplicateOf?.reason).toBe('phone');
-    expect(p.rows.find((r) => r.address.startsWith('1 Existing'))?.duplicateOf?.name).toBe('Old');
+    const existingRow = p.rows.find((r) => r.address.startsWith('1 Existing'));
+    expect(existingRow?.duplicateOf?.name).toBe('Old');
+    expect(existingRow?.status).toBe('merge');
+    expect(existingRow?.mergeChanges).toEqual(['filled skip-trace name']);
     expect(p.needsPrep).toEqual({
       mlsCheck: 3,
       noOwner: 0,
@@ -195,8 +198,14 @@ describe('import preview and commit', () => {
 
   it('commits only new rows, keeps off-limits, and re-importing adds nothing', () => {
     const { repos, now } = memoryRepos();
-    const r = commitImport(repos, { csv, batchId: 'dec16' }, now);
-    expect(r).toEqual({ batchId: 'dec16', imported: 4, skippedDuplicates: 2, errors: 1 });
+    const r = commitImport(repos, { csv, batchId: 'dec16', merge: false }, now);
+    expect(r).toEqual({
+      batchId: 'dec16',
+      imported: 4,
+      merged: 0,
+      skippedDuplicates: 2,
+      errors: 1,
+    });
     const all = repos.contacts.listAll();
     expect(
       all.every(
@@ -272,7 +281,8 @@ describe('address duplicates when a ZIP is missing on one side', () => {
     const csv =
       'address,zip\n1407 Mock Harbor Boulevard,\n22 Gull Way,33770\n22 Gull Way N,33770\n1407 Mock Harbor Blvd,33999';
     const p = previewImport(repos, { csv }, now);
-    expect(p.rows.map((r) => r.status)).toEqual(['duplicate', 'duplicate', 'new', 'new']);
+    // The second row also brings a ZIP the existing contact lacks, so it merges.
+    expect(p.rows.map((r) => r.status)).toEqual(['duplicate', 'merge', 'new', 'new']);
   });
 });
 

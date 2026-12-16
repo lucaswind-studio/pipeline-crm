@@ -31,6 +31,7 @@ export type { ImportPreview, ImportRequest };
 export interface ImportResult {
   batchId: string;
   imported: number;
+  merged: number;
   skippedDuplicates: number;
   errors: number;
 }

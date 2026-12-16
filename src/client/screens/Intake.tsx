@@ -22,6 +22,7 @@ export function IntakeScreen() {
   const [file, setFile] = useState<Loaded | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [batchId, setBatchId] = useState('');
+  const [merge, setMerge] = useState(true);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -53,12 +54,19 @@ export function IntakeScreen() {
     setFile({ name: f.name, csv });
     setResult(null);
     setPreview(null);
-    await runPreview({ csv });
+    await runPreview({ csv, merge });
   }
 
   function currentReq(over: Partial<ImportRequest> = {}): ImportRequest | null {
     if (!file || !preview) return null;
-    return { csv: file.csv, preset: preview.preset, mapping: preview.mapping, batchId, ...over };
+    return {
+      csv: file.csv,
+      preset: preview.preset,
+      mapping: preview.mapping,
+      batchId,
+      merge,
+      ...over,
+    };
   }
 
   async function commit() {
@@ -99,7 +107,8 @@ export function IntakeScreen() {
             Imported <strong>{result.imported}</strong>{' '}
             {result.imported === 1 ? 'contact' : 'contacts'} into batch{' '}
             <code>{result.batchId}</code>.
-            {result.skippedDuplicates > 0 && ` Skipped ${result.skippedDuplicates} duplicates.`}
+            {result.skippedDuplicates > 0 &&
+              ` Skipped ${result.skippedDuplicates} duplicates with nothing new.`}
             {result.errors > 0 && ` Skipped ${result.errors} rows with errors.`}
           </p>
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
@@ -125,10 +134,10 @@ export function IntakeScreen() {
         {preview && (
           <Button
             variant="primary"
-            disabled={busy || preview.counts.new === 0}
+            disabled={busy || preview.counts.new + preview.counts.merge === 0}
             onClick={() => void commit()}
           >
-            Import {preview.counts.new} {preview.counts.new === 1 ? 'contact' : 'contacts'}
+            {commitLabel(preview.counts.new, preview.counts.merge)}
           </Button>
         )}
       </PageHeader>
@@ -227,6 +236,27 @@ export function IntakeScreen() {
                     />
                   </Field>
                 </div>
+                <label className="mt-4 flex min-h-11 items-start gap-3 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 size-5 accent-accent-600"
+                    checked={merge}
+                    disabled={busy}
+                    onChange={(e) => {
+                      setMerge(e.target.checked);
+                      const r = currentReq({ merge: e.target.checked });
+                      if (r) void runPreview(r);
+                    }}
+                  />
+                  <span>
+                    Merge new info into existing contacts
+                    <span className="block text-xs text-gray-500 dark:text-gray-400">
+                      Adds new phones and emails, fills blank fields, appends notes, and updates
+                      listing facts when the status date is newer. Never overwrites your edits,
+                      stage or DNC ticks.
+                    </span>
+                  </span>
+                </label>
               </Card>
 
               <MappingEditor
@@ -248,6 +278,13 @@ export function IntakeScreen() {
       </div>
     </>
   );
+}
+
+function commitLabel(add: number, merge: number): string {
+  const parts = [];
+  if (add) parts.push(`Import ${add} new`);
+  if (merge) parts.push(`${add ? 'merge' : 'Merge'} ${merge}`);
+  return parts.length ? parts.join(', ') : 'Nothing to import';
 }
 
 function Stat({ label, value, tone }: { label: string; value: number; tone?: 'warn' | 'error' }) {
@@ -306,6 +343,7 @@ function Summary({ p }: { p: ImportPreview }) {
 
 const STATUS_STYLE = {
   new: 'bg-accent-50 text-accent-700 dark:bg-gray-800 dark:text-accent-500',
+  merge: 'bg-sky-50 text-sky-800 dark:bg-sky-950 dark:text-sky-200',
   duplicate: 'bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200',
   error: 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300',
 } as const;
@@ -353,7 +391,7 @@ function PreviewTable({ p }: { p: ImportPreview }) {
                 <td className="py-2 text-xs">
                   {r.duplicateOf && (
                     <div>
-                      Same {r.duplicateOf.reason} as{' '}
+                      {r.status === 'merge' ? 'Merges into' : `Same ${r.duplicateOf.reason} as`}{' '}
                       {r.duplicateOf.contactId ? (
                         <Link className="underline" to={`/contacts/${r.duplicateOf.contactId}`}>
                           {r.duplicateOf.name}
@@ -363,6 +401,7 @@ function PreviewTable({ p }: { p: ImportPreview }) {
                       )}
                     </div>
                   )}
+                  {r.mergeChanges.length > 0 && <div>Adds {r.mergeChanges.join('; ')}</div>}
                   {r.offLimits && (
                     <div className="text-red-700 dark:text-red-400">Off-limits: {r.offLimits}</div>
                   )}

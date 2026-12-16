@@ -35,7 +35,7 @@ function wireToRealServer() {
 
 afterEach(() => vi.unstubAllGlobals());
 
-it('imports a call-list sheet: detects the format, previews, and commits only new rows', async () => {
+it('imports a call-list sheet: detects the format, previews, and commits new rows and merges the existing one', async () => {
   const repos = wireToRealServer();
   render(
     <MemoryRouter initialEntries={['/intake']}>
@@ -56,9 +56,13 @@ it('imports a call-list sheet: detects the format, previews, and commits only ne
   expect(screen.getByText('(727) 555-0102')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Old' })).toBeInTheDocument();
 
-  await userEvent.click(screen.getByRole('button', { name: 'Import 1 contact' }));
+  // The existing contact has no skip-trace name, so the second row merges it in.
+  expect(screen.getByText(/Adds filled skip-trace name/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Import 1 new, merge 1' }));
   expect(await screen.findByText('Import complete')).toBeInTheDocument();
-  expect(screen.getByText(/Skipped 1 duplicates/)).toBeInTheDocument();
+  expect(repos.contacts.listAll().find((c) => c.firstName === 'Old')?.skipOwnerName).toBe(
+    'Old Owner',
+  );
   const ann = repos.contacts.listAll().find((c) => c.firstName === 'Ann');
   expect(ann?.phones).toHaveLength(3);
   expect(ann?.mlsStatusCheckedAt).toBeNull();
