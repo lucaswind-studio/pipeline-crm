@@ -3,7 +3,8 @@
 A personal residential real estate CRM and daily call tool. It runs only on this computer:
 no login, no cloud, no analytics. All data lives in `data/pipeline.db`.
 
-> Status: phase 3 of 9 (contacts, quick add, deep links, CSV intake). Press **N** anywhere to quick-add a contact.
+> Status: phase 4 of 9 (contacts, quick add, deep links, CSV intake with merging, compliance gate). Press **N**
+> anywhere to quick-add a contact.
 
 ## First-time setup
 
@@ -40,6 +41,21 @@ Before anything is saved you see the first 20 rows, every skipped row, and count
 Duplicates (same street address, phone or email as an existing contact or an earlier row) are skipped. Rows with an
 `offLimitsReason` import as off-limits. Imported contacts never carry an MLS check date: each one must be verified on
 the day you call. Numbers on your internal do-not-call list stay blocked after any re-import.
+
+## The compliance gate
+
+An expired contact reaches the call queue only when all of these hold:
+
+1. Its MLS status was verified **today** (local date) and is Expired or Canceled. The check goes stale at midnight.
+   Active, Pending, Temporarily Off-Market and Withdrawn Conditional show "Represented — do not solicit". Use
+   **Verify today** to check many at once.
+2. The owner of record is entered (PCPAO).
+3. If the owner is an LLC, its officers are entered (Sunbiz).
+4. It has at least one number that isn't on your internal do-not-call list, and no off-limits reason.
+
+Skip tracing is only allowed when the planned call date is within two days, and every skip logs a credit. The DNC tick
+per number is advisory: unticked numbers show an amber warning but don't block. Do Not Contact removes a contact from
+every queue. Texting needs recorded consent on that number; DNC clearance is never consent.
 
 ## Backups
 

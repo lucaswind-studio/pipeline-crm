@@ -11,6 +11,7 @@ import { useApp } from '../AppContext.tsx';
 import { Banner, Button, Card, Field, PageHeader, inputClass } from '../components/ui.tsx';
 import { dateTime, money, shortDate } from '../format.ts';
 import { SECTIONS, type FieldDef } from './contactFields.ts';
+import { EligibilityBanner, PrepChecklist } from '../components/PrepChecklist.tsx';
 
 type Draft = Record<string, unknown> & { phones: Phone[]; emails: Email[] };
 
@@ -172,13 +173,30 @@ export function ContactDetailScreen() {
 
         <DeepLinks c={c} />
 
-        {c.type === 'expired' && (
-          <Card title="Prep checklist">
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              The 5-step checklist (MLS verified today, owner, LLC officers, skip trace, DNC)
-              arrives in phase 4.
-            </p>
-          </Card>
+        <EligibilityBanner
+          e={detail.eligibility}
+          onFix={(code) => {
+            if (
+              ['no_owner', 'no_llc_officers', 'off_limits', 'stage', 'do_not_contact'].includes(
+                code,
+              )
+            ) {
+              setDraft(toDraft(c));
+            } else {
+              document.getElementById('prep')?.scrollIntoView({ behavior: 'smooth' });
+            }
+          }}
+        />
+
+        {detail.prep && !editing && (
+          <div id="prep">
+            <PrepChecklist
+              contact={c}
+              steps={detail.prep}
+              onChanged={load}
+              onEdit={() => setDraft(toDraft(c))}
+            />
+          </div>
         )}
 
         {editing ? (
@@ -255,7 +273,7 @@ export function ContactDetailScreen() {
         ) : (
           <>
             <Card title="Contact">
-              <PhonesView phones={c.phones} tz={tz} />
+              <PhonesView contactId={c.id} phones={c.phones} tz={tz} onChanged={load} />
               <EmailsView emails={c.emails} />
             </Card>
             {SECTIONS.filter((s) => s.types.includes(c.type)).map((s) => (
@@ -506,44 +524,98 @@ function EditField({
   );
 }
 
-function PhonesView({ phones, tz }: { phones: Phone[]; tz: string }) {
+function PhonesView({
+  contactId,
+  phones,
+  tz,
+  onChanged,
+}: {
+  contactId: string;
+  phones: Phone[];
+  tz: string;
+  onChanged: () => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function act(fn: () => Promise<unknown>) {
+    setBusy(true);
+    try {
+      await fn();
+      setError(null);
+      await onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong.');
+    } finally {
+      setBusy(false);
+    }
+  }
   if (phones.length === 0)
     return <p className="text-sm text-gray-500 dark:text-gray-400">No phone numbers.</p>;
   return (
-    <ul className="space-y-2">
-      {phones.map((p) => (
-        <li key={p.id} className="flex flex-wrap items-center gap-2 text-sm">
-          {p.internalDnc ? (
-            <span className="font-medium tabular-nums text-gray-400 line-through">
-              {formatPhone(p.number)}
-            </span>
-          ) : (
-            <a
-              href={`tel:${p.number}`}
-              className="font-medium tabular-nums text-accent-700 hover:underline dark:text-accent-500"
-            >
-              {formatPhone(p.number)}
-            </a>
-          )}
-          {p.label && <span className="text-gray-500 dark:text-gray-400">{p.label}</span>}
-          <span className="text-xs text-gray-400">{p.source.replace('_', ' ')}</span>
-          {p.internalDnc ? (
-            <span className="rounded bg-red-50 px-1.5 py-0.5 text-xs font-medium text-red-700 dark:bg-red-950 dark:text-red-300">
-              Do not call (internal)
-            </span>
-          ) : p.dncChecked ? (
-            <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs dark:bg-gray-800">
-              DNC checked {p.dncCheckedAt ? shortDate(p.dncCheckedAt, tz) : ''}
-            </span>
-          ) : (
-            <span className="rounded bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-              DNC not checked
-            </span>
-          )}
-          {p.textConsent && <span className="text-xs text-gray-500">texting OK</span>}
-        </li>
-      ))}
-    </ul>
+    <>
+      {error && <Banner tone="error">{error}</Banner>}
+      <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+        {phones.map((p) => (
+          <li key={p.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+            {p.internalDnc ? (
+              <span className="font-medium text-gray-400 tabular-nums line-through">
+                {formatPhone(p.number)}
+              </span>
+            ) : (
+              <a
+                href={`tel:${p.number}`}
+                className="font-medium text-accent-700 tabular-nums hover:underline dark:text-accent-500"
+              >
+                {formatPhone(p.number)}
+              </a>
+            )}
+            {p.label && <span className="text-gray-500 dark:text-gray-400">{p.label}</span>}
+            <span className="text-xs text-gray-400">{p.source.replace('_', ' ')}</span>
+            {p.internalDnc ? (
+              <span className="rounded bg-red-50 px-1.5 py-0.5 text-xs font-medium text-red-700 dark:bg-red-950 dark:text-red-300">
+                Do not call (internal)
+              </span>
+            ) : p.dncChecked ? (
+              <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs dark:bg-gray-800">
+                DNC checked {p.dncCheckedAt ? shortDate(p.dncCheckedAt, tz) : ''}
+              </span>
+            ) : (
+              <span className="rounded bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                DNC not checked
+              </span>
+            )}
+            {p.textConsent && !p.internalDnc && (
+              <span className="text-xs text-gray-500">texting OK</span>
+            )}
+            {!p.internalDnc && (
+              <span className="ml-auto flex gap-1">
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => void act(() => api.setDncChecked(contactId, p.id, !p.dncChecked))}
+                >
+                  {p.dncChecked ? 'Undo DNC tick' : 'Tick DNC checked'}
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => {
+                    const reason = window.prompt(
+                      `Block ${formatPhone(p.number)} from calls and texts permanently? Reason (optional):`,
+                      'Asked not to be called',
+                    );
+                    if (reason !== null)
+                      void act(() => api.addInternalDnc(p.number, reason || null, contactId));
+                  }}
+                >
+                  Do not call
+                </Button>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

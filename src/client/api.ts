@@ -15,6 +15,8 @@ export interface ContactDetail {
   tasks: Task[];
   deals: Deal[];
   duplicates: DuplicateMatch[];
+  prep: PrepStep[] | null;
+  eligibility: Eligibility;
 }
 
 export interface ContactFilters {
@@ -25,6 +27,11 @@ export interface ContactFilters {
 }
 
 import type { ImportPreview, ImportRequest } from '../server/services/importer.ts';
+import type { VerifyResult, VerifyRow } from '../server/services/compliance.ts';
+import type { Eligibility, PrepStep } from '../shared/compliance.ts';
+import type { InternalDncEntry, MlsStatus } from '../shared/types.ts';
+
+export type { VerifyRow };
 
 export type { ImportPreview, ImportRequest };
 
@@ -88,6 +95,30 @@ export const api = {
     ),
   intakePreview: (req: ImportRequest) => request<ImportPreview>('POST', '/api/intake/preview', req),
   intakeCommit: (req: ImportRequest) => request<ImportResult>('POST', '/api/intake/commit', req),
+  verifyMls: (id: string, status: MlsStatus) =>
+    request<VerifyResult>('POST', `/api/contacts/${encodeURIComponent(id)}/mls`, { status }),
+  verifyBulk: (ids: string[], status: MlsStatus) =>
+    request<{ updated: number; suggestFollowUpOn: string | null }>('POST', '/api/mls/bulk', {
+      ids,
+      status,
+    }),
+  verifyToday: () => request<VerifyRow[]>('GET', '/api/verify-today'),
+  markSkipTraced: (id: string, match?: string) =>
+    request<Contact>('POST', `/api/contacts/${encodeURIComponent(id)}/skip-traced`, {
+      searchType: 'name',
+      match,
+    }),
+  setDncChecked: (id: string, phoneId: string, checked: boolean) =>
+    request<Contact>(
+      'POST',
+      `/api/contacts/${encodeURIComponent(id)}/phones/${encodeURIComponent(phoneId)}/dnc-checked`,
+      {
+        checked,
+      },
+    ),
+  internalDnc: () => request<InternalDncEntry[]>('GET', '/api/dnc'),
+  addInternalDnc: (number: string, reason: string | null, contactId?: string) =>
+    request<InternalDncEntry>('POST', '/api/dnc', { number, reason, contactId }),
   logActivity: (body: {
     contactId: string | null;
     kind: string;

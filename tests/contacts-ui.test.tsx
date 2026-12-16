@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { App } from '../src/client/App.tsx';
 import { DEFAULT_SETTINGS } from '../src/shared/settings.ts';
 import { makeContact } from '../src/shared/contact.ts';
+import { prepChecklist, queueEligibility } from '../src/shared/compliance.ts';
 
 const now = new Date('2026-12-16T15:00:00Z');
 
@@ -116,6 +117,8 @@ describe('Contact detail', () => {
         tasks: [],
         deals: [],
         duplicates: [],
+        prep: prepChecklist(c, { now, timeZone: 'America/New_York' }),
+        eligibility: queueEligibility(c, { now, timeZone: 'America/New_York' }),
       }),
     });
     render(
@@ -129,7 +132,13 @@ describe('Contact detail', () => {
       'tel:7275550100',
     );
     expect(screen.getAllByText('DNC not checked')).toHaveLength(1);
-    expect(screen.getByText(/DNC checked/)).toBeInTheDocument();
+    expect(screen.getByText(/^DNC checked Dec/)).toBeInTheDocument();
+    // Gate: not verified today, LLC officers missing -> badges with fixes; prep checklist shown.
+    expect(screen.getByText('Not in the call queue:')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /MLS not verified today/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /LLC officers missing/ })).toBeInTheDocument();
+    expect(screen.getByText('1. MLS status verified today')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Mark skip traced/ })).toBeDisabled();
     // Internal do-not-call numbers are not dialable.
     expect(screen.queryByRole('link', { name: '(727) 555-0102' })).not.toBeInTheDocument();
     expect(screen.getByText('Do not call (internal)')).toBeInTheDocument();

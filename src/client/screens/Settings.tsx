@@ -1,5 +1,6 @@
-import { useRef, useState, type ReactNode } from 'react';
-import type { Settings } from '../../shared/types.ts';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import type { InternalDncEntry, Settings } from '../../shared/types.ts';
+import { formatPhone } from '../../shared/phone.ts';
 import { planningTakeHome } from '../../shared/settings.ts';
 import { api } from '../api.ts';
 import { applyTheme, useApp } from '../AppContext.tsx';
@@ -316,6 +317,8 @@ function SettingsForm({ settings }: { settings: Settings }) {
           </p>
         </Card>
 
+        <InternalDncCard />
+
         <DataCard
           lastBackupAt={status?.lastBackupAt ?? null}
           demoLoaded={status?.demoLoaded ?? false}
@@ -436,5 +439,84 @@ function DataCard({
         </div>
       </Card>
     </div>
+  );
+}
+
+function InternalDncCard() {
+  const [list, setList] = useState<InternalDncEntry[] | null>(null);
+  const [number, setNumber] = useState('');
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    api
+      .internalDnc()
+      .then((l) => live && setList(l))
+      .catch(
+        (e: unknown) =>
+          live && setError(e instanceof Error ? e.message : 'Could not load the list.'),
+      );
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    try {
+      await api.addInternalDnc(number, reason || null);
+      setList(await api.internalDnc());
+      setNumber('');
+      setReason('');
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not add.');
+    }
+  }
+
+  return (
+    <Card title="Internal do-not-call list">
+      <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
+        Numbers here are blocked from calls and texts on every contact, permanently, and stay
+        blocked after any re-import.
+      </p>
+      <form onSubmit={(e) => void add(e)} className="mb-4 flex flex-wrap gap-2">
+        <input
+          aria-label="Phone number to block"
+          placeholder="Phone number"
+          type="tel"
+          className={`${inputClass} w-44!`}
+          value={number}
+          onChange={(e) => setNumber(e.target.value)}
+        />
+        <input
+          aria-label="Reason"
+          placeholder="Reason (optional)"
+          className={`${inputClass} min-w-48! flex-1`}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+        <Button type="submit" disabled={!number.trim()}>
+          Block number
+        </Button>
+      </form>
+      {error && <Banner tone="error">{error}</Banner>}
+      {list && list.length > 0 ? (
+        <ul className="max-h-64 divide-y divide-gray-100 overflow-auto text-sm dark:divide-gray-800">
+          {list.map((d) => (
+            <li key={d.number} className="flex justify-between gap-4 py-2">
+              <span className="tabular-nums">{formatPhone(d.number)}</span>
+              <span className="truncate text-gray-500 dark:text-gray-400">{d.reason ?? ''}</span>
+              <span className="shrink-0 text-gray-400">{d.addedAt.slice(0, 10)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          {list ? 'No numbers blocked yet.' : 'Loading…'}
+        </p>
+      )}
+    </Card>
   );
 }

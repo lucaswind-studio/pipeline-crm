@@ -4,6 +4,7 @@ import { QuickAdd } from './components/QuickAdd.tsx';
 import { ContactsScreen } from './screens/Contacts.tsx';
 import { ContactDetailScreen } from './screens/ContactDetail.tsx';
 import { IntakeScreen } from './screens/Intake.tsx';
+import { VerifyTodayScreen } from './screens/VerifyToday.tsx';
 import { AppProvider, useApp } from './AppContext.tsx';
 import { Banner } from './components/ui.tsx';
 import { DashboardScreen } from './screens/Dashboard.tsx';
@@ -13,6 +14,7 @@ import { Placeholder } from './screens/Placeholder.tsx';
 const NAV = [
   { to: '/', label: 'Dashboard', end: true },
   { to: '/queue', label: 'Call Queue' },
+  { to: '/verify', label: 'Verify today' },
   { to: '/intake', label: 'Intake' },
   { to: '/contacts', label: 'Contacts' },
   { to: '/tasks', label: 'Tasks' },
@@ -112,6 +114,7 @@ function Shell() {
           <Route path="/" element={<DashboardScreen />} />
           <Route path="/queue" element={<Placeholder title="Call Queue" phase={5} />} />
           <Route path="/intake" element={<IntakeScreen />} />
+          <Route path="/verify" element={<VerifyTodayScreen />} />
           <Route path="/contacts" element={<ContactsScreen />} />
           <Route path="/contacts/:id" element={<ContactDetailScreen />} />
           <Route path="/tasks" element={<Placeholder title="Tasks" phase={6} />} />

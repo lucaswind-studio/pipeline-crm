@@ -11,6 +11,7 @@ import { exportAll, importAll } from './services/jsonBackup.ts';
 import { loadDemoData } from './services/seed.ts';
 import { localDateOf } from '../shared/time.ts';
 import { createContactService } from './services/contacts.ts';
+import { createComplianceService } from './services/compliance.ts';
 import { registerContactRoutes } from './routes/contacts.ts';
 import { commitImport, previewImport, type ImportRequest } from './services/importer.ts';
 import { templateCsv } from '../shared/csvImport.ts';
@@ -79,7 +80,12 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     return importAll(repos, req.body);
   });
 
-  registerContactRoutes(app, repos, createContactService(repos, clock));
+  registerContactRoutes(
+    app,
+    repos,
+    createContactService(repos, clock),
+    createComplianceService(repos, clock),
+  );
 
   app.post('/api/intake/preview', (req) =>
     previewImport(repos, req.body as ImportRequest, clock()),
