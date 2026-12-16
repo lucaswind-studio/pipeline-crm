@@ -167,6 +167,12 @@ const MIGRATIONS: string[] = [
     value TEXT
   );
   `,
+  // 2: Skip Genie renews on the 14th. Replace the old placeholder only if it was never changed.
+  `
+  UPDATE settings
+     SET value = json_set(value, '$.skipGenieRenewalDate', '2026-12-14')
+   WHERE key = 'app' AND json_extract(value, '$.skipGenieRenewalDate') = '2026-12-16';
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

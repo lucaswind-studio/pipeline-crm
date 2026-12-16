@@ -16,7 +16,7 @@ export const DEFAULT_SETTINGS: Settings = {
     sphereCalls: 10,
   },
   skipGenieAllowance: 100,
-  skipGenieRenewalDate: '2026-12-16',
+  skipGenieRenewalDate: '2026-12-14',
   skipGeniePacing: [
     { label: 'Today', credits: 20 },
     { label: 'Tomorrow', credits: 20 },

@@ -1,12 +1,32 @@
 import { memoryRepos } from './helpers.ts';
 import { DEFAULT_SETTINGS } from '../src/shared/settings.ts';
-import { SCHEMA_VERSION } from '../src/server/db/schema.ts';
+import Database from 'better-sqlite3';
+import { SCHEMA_VERSION, migrate } from '../src/server/db/schema.ts';
 import { loadDemoData } from '../src/server/services/seed.ts';
 
 describe('database', () => {
   it('migrates to the current schema version', () => {
     const { db } = memoryRepos();
     expect(db.pragma('user_version', { simple: true })).toBe(SCHEMA_VERSION);
+  });
+
+  it('migration 2 moves the placeholder Skip Genie renewal to the 14th, but not a real date', () => {
+    for (const [before, after] of [
+      ['2026-12-16', '2026-12-14'],
+      ['2026-11-03', '2026-11-03'],
+    ]) {
+      const db = new Database(':memory:');
+      migrate(db);
+      db.pragma('user_version = 1');
+      db.prepare("INSERT INTO settings (key, value) VALUES ('app', ?)").run(
+        JSON.stringify({ skipGenieRenewalDate: before }),
+      );
+      migrate(db);
+      const v = JSON.parse(
+        db.prepare("SELECT value FROM settings WHERE key = 'app'").pluck().get() as string,
+      ) as { skipGenieRenewalDate: string };
+      expect(v.skipGenieRenewalDate).toBe(after);
+    }
   });
 });
 
