@@ -10,6 +10,8 @@ import { runDailyBackup, listBackups } from './services/backup.ts';
 import { exportAll, importAll } from './services/jsonBackup.ts';
 import { loadDemoData } from './services/seed.ts';
 import { localDateOf } from '../shared/time.ts';
+import { createContactService } from './services/contacts.ts';
+import { registerContactRoutes } from './routes/contacts.ts';
 
 export interface AppDeps {
   db: Db;
@@ -74,6 +76,8 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     await runDailyBackup(db, repos, backupDir, clock(), { force: true });
     return importAll(repos, req.body);
   });
+
+  registerContactRoutes(app, repos, createContactService(repos, clock));
 
   app.post('/api/demo/load', () => loadDemoData(repos, clock()));
   app.delete('/api/demo', () => ({ removed: repos.contacts.deleteDemo() }));

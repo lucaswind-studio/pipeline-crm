@@ -1,13 +1,16 @@
 import type {
   Activity,
   Contact,
+  ContactQuery,
+  ContactSummary,
   Deal,
+  DuplicateMatch,
   InternalDncEntry,
   Settings,
   SkipLedgerEntry,
   Task,
 } from '../../shared/types.ts';
-import type { ContactInput } from '../../shared/contact.ts';
+import type { ContactInput, ContactPatch } from '../../shared/contact.ts';
 
 /**
  * Storage-agnostic repository contracts. Routes and services depend only on these,
@@ -16,6 +19,13 @@ import type { ContactInput } from '../../shared/contact.ts';
 export interface ContactsRepo {
   create(input: ContactInput): Contact;
   get(id: string): Contact | null;
+  /** Patch scalar fields; if phones/emails are given they replace the existing lists. */
+  update(id: string, patch: ContactPatch): Contact | null;
+  search(query: ContactQuery): ContactSummary[];
+  findDuplicates(
+    probe: { addressKey?: string | null; phones?: string[]; emails?: string[] },
+    excludeId?: string,
+  ): DuplicateMatch[];
   listAll(): Contact[];
   count(opts?: { includeArchived?: boolean }): number;
   deleteDemo(): number;
@@ -25,16 +35,19 @@ export interface ContactsRepo {
 export interface ActivitiesRepo {
   add(a: Omit<Activity, 'id'> & { id?: string }): Activity;
   listAll(): Activity[];
+  listForContact(contactId: string): Activity[];
 }
 
 export interface TasksRepo {
   add(t: Task): Task;
   listAll(): Task[];
+  listForContact(contactId: string): Task[];
 }
 
 export interface DealsRepo {
   add(d: Deal): Deal;
   listAll(): Deal[];
+  listForContact(contactId: string): Deal[];
 }
 
 export interface SkipLedgerRepo {

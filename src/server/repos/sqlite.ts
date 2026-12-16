@@ -2,7 +2,9 @@ import type { Db } from '../db/connection.ts';
 import type {
   Activity,
   Contact,
+  ContactSummary,
   Deal,
+  DuplicateMatch,
   Email,
   InternalDncEntry,
   Phone,
@@ -10,7 +12,13 @@ import type {
   SkipLedgerEntry,
   Task,
 } from '../../shared/types.ts';
-import { makeContact, type ContactInput } from '../../shared/contact.ts';
+import {
+  displayName,
+  makeContact,
+  makeEmail,
+  makePhone,
+  type ContactInput,
+} from '../../shared/contact.ts';
 import { addressKey } from '../../shared/address.ts';
 import { DEFAULT_SETTINGS } from '../../shared/settings.ts';
 import { settingsSchema } from '../../shared/validation.ts';
@@ -124,6 +132,10 @@ function rowToPhone(row: Row, dnc: (n: string) => boolean): Phone {
   };
 }
 
+function rowToTask(r: Row): Task {
+  return { ...r, recurrence: r.recurrence ? JSON.parse(String(r.recurrence)) : null } as Task;
+}
+
 function groupBy<T>(rows: Row[], map: (r: Row) => T): Map<string, T[]> {
   const out = new Map<string, T[]>();
   for (const r of rows) {
@@ -211,6 +223,144 @@ export function createSqliteRepositories(
         const row = db.prepare('SELECT * FROM contacts WHERE id = ?').get(id) as Row | undefined;
         return row ? (loadContacts([row])[0] ?? null) : null;
       },
+      update(id, patch) {
+        const current = repos.contacts.get(id);
+        if (!current) return null;
+        const next: Contact = {
+          ...current,
+          ...patch,
+          id,
+          createdAt: current.createdAt,
+          updatedAt: clock().toISOString(),
+          phones: patch.phones ? patch.phones.map(makePhone) : current.phones,
+          emails: patch.emails ? patch.emails.map(makeEmail) : current.emails,
+        };
+        const sets = CONTACT_COLUMNS.filter((c) => c !== 'id')
+          .map((c) => `${c} = @${c}`)
+          .join(', ');
+        db.transaction(() => {
+          db.prepare(`UPDATE contacts SET ${sets} WHERE id = @id`).run(contactToRow(next));
+          if (patch.phones) db.prepare('DELETE FROM phones WHERE contactId = ?').run(id);
+          if (patch.emails) db.prepare('DELETE FROM emails WHERE contactId = ?').run(id);
+          writePhonesEmails({
+            ...next,
+            phones: patch.phones ? next.phones : [],
+            emails: patch.emails ? next.emails : [],
+          });
+        })();
+        return repos.contacts.get(id);
+      },
+      search(query) {
+        const where: string[] = ['c.archived = @archived'];
+        const params: Record<string, unknown> = { archived: query.archived ? 1 : 0 };
+        if (query.type) {
+          where.push('c.type = @type');
+          params.type = query.type;
+        }
+        if (query.stage) {
+          where.push('c.stage = @stage');
+          params.stage = query.stage;
+        }
+        if (query.tag) {
+          where.push('EXISTS (SELECT 1 FROM json_each(c.tags) WHERE value = @tag)');
+          params.tag = query.tag;
+        }
+        const q = query.q?.trim();
+        if (q) {
+          params.like = `%${q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
+          const digits = q.replace(/\D/g, '');
+          const parts = [
+            "(c.firstName || ' ' || c.lastName) LIKE @like ESCAPE '\\'",
+            "c.propertyAddress LIKE @like ESCAPE '\\'",
+            "c.ownerOfRecord LIKE @like ESCAPE '\\'",
+            "c.skipOwnerName LIKE @like ESCAPE '\\'",
+            "c.mlsNumber LIKE @like ESCAPE '\\'",
+            "c.city LIKE @like ESCAPE '\\'",
+            "EXISTS (SELECT 1 FROM emails e WHERE e.contactId = c.id AND e.address LIKE @like ESCAPE '\\')",
+          ];
+          if (digits.length >= 3) {
+            params.digits = `%${digits}%`;
+            parts.push(
+              'EXISTS (SELECT 1 FROM phones p WHERE p.contactId = c.id AND p.number LIKE @digits)',
+            );
+          }
+          where.push(`(${parts.join(' OR ')})`);
+        }
+        const rows = db
+          .prepare(
+            `SELECT c.id, c.type, c.stage, c.firstName, c.lastName, c.ownerOfRecord, c.propertyAddress, c.city,
+                    c.lastContactedAt, c.nextFollowUpAt, c.archived, c.offLimitsReason, c.isDemo, c.tags,
+                    (SELECT p.number FROM phones p WHERE p.contactId = c.id ORDER BY p.position LIMIT 1) AS primaryPhone
+             FROM contacts c WHERE ${where.join(' AND ')}
+             ORDER BY c.updatedAt DESC`,
+          )
+          .all(params) as Row[];
+        return rows.map((r): ContactSummary => ({
+          id: String(r.id),
+          type: r.type as ContactSummary['type'],
+          stage: r.stage as ContactSummary['stage'],
+          firstName: String(r.firstName),
+          lastName: String(r.lastName),
+          ownerOfRecord: (r.ownerOfRecord as string | null) ?? null,
+          propertyAddress: (r.propertyAddress as string | null) ?? null,
+          city: (r.city as string | null) ?? null,
+          primaryPhone: (r.primaryPhone as string | null) ?? null,
+          lastContactedAt: (r.lastContactedAt as string | null) ?? null,
+          nextFollowUpAt: (r.nextFollowUpAt as string | null) ?? null,
+          archived: r.archived === 1,
+          offLimits: Boolean(r.offLimitsReason),
+          isDemo: r.isDemo === 1,
+          tags: JSON.parse(String(r.tags ?? '[]')) as string[],
+        }));
+      },
+      findDuplicates(probe, excludeId) {
+        const out = new Map<string, DuplicateMatch>();
+        const nameOf = (id: string) => {
+          const r = db
+            .prepare(
+              'SELECT firstName, lastName, ownerOfRecord, propertyAddress FROM contacts WHERE id = ?',
+            )
+            .get(id) as Pick<
+            Contact,
+            'firstName' | 'lastName' | 'ownerOfRecord' | 'propertyAddress'
+          >;
+          return displayName(r);
+        };
+        const add = (ids: string[], reason: DuplicateMatch['reason']) => {
+          for (const id of ids) {
+            if (id === excludeId || out.has(id)) continue;
+            out.set(id, { contactId: id, name: nameOf(id), reason });
+          }
+        };
+        if (probe.addressKey) {
+          add(
+            db
+              .prepare('SELECT id FROM contacts WHERE addressKey = ?')
+              .pluck()
+              .all(probe.addressKey) as string[],
+            'address',
+          );
+        }
+        for (const n of probe.phones ?? []) {
+          add(
+            db
+              .prepare('SELECT DISTINCT contactId FROM phones WHERE number = ?')
+              .pluck()
+              .all(n) as string[],
+            'phone',
+          );
+        }
+        for (const e of probe.emails ?? []) {
+          add(
+            db
+              .prepare('SELECT DISTINCT contactId FROM emails WHERE address = ? COLLATE NOCASE')
+              .pluck()
+              .all(e) as string[],
+            'email',
+          );
+        }
+        return [...out.values()];
+      },
       listAll() {
         return loadContacts(db.prepare('SELECT * FROM contacts ORDER BY createdAt').all() as Row[]);
       },
@@ -252,6 +402,11 @@ export function createSqliteRepositories(
       listAll() {
         return db.prepare('SELECT * FROM activities ORDER BY timestamp').all() as Activity[];
       },
+      listForContact(contactId) {
+        return db
+          .prepare('SELECT * FROM activities WHERE contactId = ? ORDER BY timestamp DESC')
+          .all(contactId) as Activity[];
+      },
     },
 
     tasks: {
@@ -263,10 +418,14 @@ export function createSqliteRepositories(
         return t;
       },
       listAll() {
-        return (db.prepare('SELECT * FROM tasks ORDER BY dueDate').all() as Row[]).map(
-          (r) =>
-            ({ ...r, recurrence: r.recurrence ? JSON.parse(String(r.recurrence)) : null }) as Task,
-        );
+        return (db.prepare('SELECT * FROM tasks ORDER BY dueDate').all() as Row[]).map(rowToTask);
+      },
+      listForContact(contactId) {
+        return (
+          db
+            .prepare('SELECT * FROM tasks WHERE contactId = ? ORDER BY dueDate')
+            .all(contactId) as Row[]
+        ).map(rowToTask);
       },
     },
 
@@ -280,6 +439,11 @@ export function createSqliteRepositories(
       },
       listAll() {
         return db.prepare('SELECT * FROM deals ORDER BY createdAt').all() as Deal[];
+      },
+      listForContact(contactId) {
+        return db
+          .prepare('SELECT * FROM deals WHERE contactId = ? ORDER BY createdAt')
+          .all(contactId) as Deal[];
       },
     },
 

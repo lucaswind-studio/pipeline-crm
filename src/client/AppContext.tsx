@@ -9,6 +9,9 @@ interface AppContextValue {
   refresh: () => Promise<void>;
   setSettings: (s: Settings) => void;
   setTheme: (t: Theme) => Promise<void>;
+  /** Increments whenever contacts change elsewhere (e.g. Quick Add) so lists can reload. */
+  dataVersion: number;
+  bumpData: () => void;
 }
 
 type Loaded = { settings: Settings; status: AppStatus } | { error: string };
@@ -37,6 +40,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [dataVersion, setDataVersion] = useState(0);
+  const bumpData = useCallback(() => setDataVersion((v) => v + 1), []);
 
   const apply = useCallback((r: Loaded) => {
     if ('error' in r) {
@@ -67,7 +72,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <Ctx.Provider value={{ settings, status, error, refresh, setSettings, setTheme }}>
+    <Ctx.Provider
+      value={{ settings, status, error, refresh, setSettings, setTheme, dataVersion, bumpData }}
+    >
       {children}
     </Ctx.Provider>
   );

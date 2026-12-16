@@ -3,7 +3,7 @@
 A personal residential real estate CRM and daily call tool. It runs only on this computer:
 no login, no cloud, no analytics. All data lives in `data/pipeline.db`.
 
-> Status: phase 1 of 9 (scaffold, database, settings, backups, demo data, app shell).
+> Status: phase 2 of 9 (contacts, activity log, quick add, deep links). Press **N** anywhere to quick-add a contact.
 
 ## First-time setup
 

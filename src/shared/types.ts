@@ -309,3 +309,36 @@ export interface AppStatus {
   contactCount: number;
   dbPath: string;
 }
+
+/** Lightweight row for lists (virtualized; can be thousands). */
+export interface ContactSummary {
+  id: string;
+  type: ContactType;
+  stage: Stage;
+  firstName: string;
+  lastName: string;
+  ownerOfRecord: string | null;
+  propertyAddress: string | null;
+  city: string | null;
+  primaryPhone: string | null;
+  lastContactedAt: IsoInstant | null;
+  nextFollowUpAt: IsoInstant | null;
+  archived: boolean;
+  offLimits: boolean;
+  isDemo: boolean;
+  tags: string[];
+}
+
+export interface ContactQuery {
+  q?: string;
+  type?: ContactType;
+  stage?: string;
+  archived?: boolean;
+  tag?: string;
+}
+
+export interface DuplicateMatch {
+  contactId: string;
+  name: string;
+  reason: 'address' | 'phone' | 'email';
+}

@@ -32,6 +32,20 @@ export function makeEmail(e: EmailInput): Email {
   return { id: e.id ?? newId(), address: e.address.trim(), label: e.label ?? '' };
 }
 
+export type ContactPatch = Partial<
+  Omit<Contact, 'id' | 'phones' | 'emails' | 'createdAt' | 'updatedAt'>
+> & {
+  phones?: PhoneInput[];
+  emails?: EmailInput[];
+};
+
+export function displayName(
+  c: Pick<Contact, 'firstName' | 'lastName' | 'ownerOfRecord' | 'propertyAddress'>,
+): string {
+  const n = `${c.firstName} ${c.lastName}`.trim();
+  return n || c.ownerOfRecord || c.propertyAddress || 'Unnamed contact';
+}
+
 /** Fill every field of a Contact from a partial input. */
 export function makeContact(input: ContactInput, now: Date): Contact {
   const ts = now.toISOString();

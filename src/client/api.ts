@@ -1,4 +1,28 @@
-import type { AppStatus, Settings } from '../shared/types.ts';
+import type {
+  Activity,
+  AppStatus,
+  Contact,
+  ContactSummary,
+  Deal,
+  DuplicateMatch,
+  Settings,
+  Task,
+} from '../shared/types.ts';
+
+export interface ContactDetail {
+  contact: Contact;
+  activities: Activity[];
+  tasks: Task[];
+  deals: Deal[];
+  duplicates: DuplicateMatch[];
+}
+
+export interface ContactFilters {
+  q?: string;
+  type?: string;
+  stage?: string;
+  archived?: boolean;
+}
 
 export class ApiError extends Error {}
 
@@ -30,4 +54,30 @@ export const api = {
     ),
   loadDemo: () => request<{ contacts: number }>('POST', '/api/demo/load'),
   clearDemo: () => request<{ removed: number }>('DELETE', '/api/demo'),
+
+  contacts: (f: ContactFilters) => {
+    const p = new URLSearchParams();
+    if (f.q) p.set('q', f.q);
+    if (f.type) p.set('type', f.type);
+    if (f.stage) p.set('stage', f.stage);
+    if (f.archived) p.set('archived', '1');
+    return request<ContactSummary[]>('GET', `/api/contacts?${p.toString()}`);
+  },
+  contact: (id: string) => request<ContactDetail>('GET', `/api/contacts/${encodeURIComponent(id)}`),
+  createContact: (body: unknown) =>
+    request<{ contact: Contact; duplicates: DuplicateMatch[] }>('POST', '/api/contacts', body),
+  updateContact: (id: string, patch: unknown) =>
+    request<Contact>('PATCH', `/api/contacts/${encodeURIComponent(id)}`, patch),
+  quickAdd: (body: { name: string; phone?: string; type: string; note?: string }) =>
+    request<{ contact: Contact; duplicates: DuplicateMatch[] }>(
+      'POST',
+      '/api/contacts/quick',
+      body,
+    ),
+  logActivity: (body: {
+    contactId: string | null;
+    kind: string;
+    notes?: string | null;
+    outcome?: string | null;
+  }) => request<Activity>('POST', '/api/activities', body),
 };

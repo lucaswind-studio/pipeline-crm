@@ -1,4 +1,8 @@
+import { useEffect, useState } from 'react';
 import { NavLink, Route, Routes } from 'react-router-dom';
+import { QuickAdd } from './components/QuickAdd.tsx';
+import { ContactsScreen } from './screens/Contacts.tsx';
+import { ContactDetailScreen } from './screens/ContactDetail.tsx';
 import { AppProvider, useApp } from './AppContext.tsx';
 import { Banner } from './components/ui.tsx';
 import { DashboardScreen } from './screens/Dashboard.tsx';
@@ -24,8 +28,22 @@ export function App() {
 }
 
 function Shell() {
-  const { settings, setTheme, error } = useApp();
+  const { settings, setTheme, error, refresh, bumpData } = useApp();
   const dark = settings?.theme === 'dark';
+  const [quickAdd, setQuickAdd] = useState(false);
+
+  // "n" opens Quick Add from any screen, unless you're typing in a field.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== 'n' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
+      e.preventDefault();
+      setQuickAdd(true);
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <a
@@ -38,10 +56,18 @@ function Shell() {
         aria-label="Main"
         className="border-b border-gray-200 bg-white md:sticky md:top-0 md:h-screen md:w-56 md:shrink-0 md:border-r md:border-b-0 dark:border-gray-800 dark:bg-gray-900"
       >
-        <div className="flex items-center justify-between px-5 py-4">
+        <div className="flex items-center justify-between gap-3 px-5 py-4">
           <span className="text-lg font-semibold tracking-tight">
             Pipeline<span className="text-accent-600">.</span>
           </span>
+          <button
+            type="button"
+            onClick={() => setQuickAdd(true)}
+            title="Quick add (N)"
+            className="inline-flex min-h-9 items-center rounded-lg px-3 text-sm font-medium text-accent-700 ring-1 ring-accent-600 hover:bg-accent-50 dark:text-accent-500 dark:hover:bg-gray-800"
+          >
+            + Add
+          </button>
         </div>
         <ul className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:overflow-visible">
           {NAV.map((n) => (
@@ -85,13 +111,23 @@ function Shell() {
           <Route path="/" element={<DashboardScreen />} />
           <Route path="/queue" element={<Placeholder title="Call Queue" phase={5} />} />
           <Route path="/intake" element={<Placeholder title="Intake" phase={3} />} />
-          <Route path="/contacts" element={<Placeholder title="Contacts" phase={2} />} />
+          <Route path="/contacts" element={<ContactsScreen />} />
+          <Route path="/contacts/:id" element={<ContactDetailScreen />} />
           <Route path="/tasks" element={<Placeholder title="Tasks" phase={6} />} />
           <Route path="/deals" element={<Placeholder title="Deals & Income" phase={7} />} />
           <Route path="/settings" element={<SettingsScreen />} />
           <Route path="*" element={<Placeholder title="Not found" />} />
         </Routes>
       </main>
+      {quickAdd && (
+        <QuickAdd
+          onClose={() => setQuickAdd(false)}
+          onSaved={() => {
+            bumpData();
+            void refresh();
+          }}
+        />
+      )}
     </div>
   );
 }
