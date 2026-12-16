@@ -3,8 +3,8 @@
 A personal residential real estate CRM and daily call tool. It runs only on this computer:
 no login, no cloud, no analytics. All data lives in `data/pipeline.db`.
 
-> Status: phase 5 of 9 (contacts, quick add, deep links, CSV intake with merging, compliance gate, call queue,
-> Skip Genie ledger). Press **N**
+> Status: phase 6 of 9 (contacts, quick add, deep links, CSV intake with merging, compliance gate, call queue,
+> Skip Genie ledger, tasks, calendar export). Press **N**
 > anywhere to quick-add a contact.
 
 ## First-time setup
@@ -88,6 +88,48 @@ warning at 90% used, your pacing plan, and every search this cycle. Searches mar
 logged automatically; log searches made outside the app by hand. **Set your real renewal date in Settings**: the
 default is a placeholder.
 
+## Tasks
+
+**Tasks** has four lists: Today, Overdue, Upcoming and Done. A task has a due date, an optional time, a priority, an
+optional contact link, and an optional repeat (daily, weekdays, weekly or monthly, every N). Ticking off a repeating
+task creates the next one, always after today, so finishing a late task doesn't create another late one. You can also
+add tasks from a contact's screen.
+
+## Calendar export (email reminders through Google Calendar)
+
+The app never talks to Google. It writes a `.ics` file that you import yourself.
+
+**What's in the file:** open tasks, follow-ups, call-backs and appointments in the chosen range (next 30 days by
+default). Items with no time are set at 9:00 AM (change it in Settings), and every event lasts 30 minutes. Titles start
+with `[Pipeline]`. The description holds the contact's name and the task only, never the address. Phone numbers are
+added only if you turn that on in Settings; it's off by default because imported events live in Google's cloud.
+Automatic retry dates for expireds you haven't reached yet (New, Prep, Attempting) are left out on purpose: the call
+queue handles those, and they would flood your calendar.
+
+**One-time setup in Google Calendar (on a computer):**
+
+1. In Google Calendar, next to **Other calendars** click **+** → **Create new calendar**. Name it `Pipeline`.
+2. Open that calendar's **Settings and sharing** → **Event notifications** → add **Email**, 30 minutes before (or what
+   you prefer). This is what sends the reminder emails. The file has no alarms of its own because Google ignores them.
+3. In Pipeline, go to **Settings → Calendar export** and click **Export calendar (.ics)**.
+4. In Google Calendar: **Settings** (gear) → **Import & export** → choose `pipeline.ics` → **Add to calendar:
+   Pipeline** → **Import**.
+5. Test with one event first: export when you have a single task, import it, and check that the reminder email arrives.
+
+**Updating:** export and import again whenever things change (the dashboard will remind you when the last export is
+over 3 days old or items changed). Every event keeps the same ID between exports, so a re-import updates it rather
+than adding a copy. Re-importing never removes events: if you finish or cancel something, delete that event in Google
+yourself.
+
+**Gmail filter for the reminder emails:**
+
+1. In Gmail, click the search options icon in the search bar.
+2. **From:** `calendar-notification@google.com`. **Subject:** `[Pipeline]`.
+3. Click **Create filter**, tick **Apply the label** and pick the label you want (for example "Updates"). Tick **Also
+   apply filter to matching conversations** if you like, then **Create filter**.
+
+The app can't create Gmail filters for you; these steps are manual.
+
 ## Backups
 
 - **Automatic:** once a day the database is copied to `data/backups/pipeline-YYYY-MM-DD.db`. The newest 14 are kept.
@@ -113,5 +155,6 @@ Layout: `src/shared` (types and business rules as pure functions), `src/server` 
 ## Known limits
 
 - Single computer. No phone app and no sync.
+- Calendar re-imports update events but never delete them; remove finished or cancelled events in Google by hand.
 - Does not scrub against the National or Florida Do Not Call lists. Do that outside the app before calling, and
   confirm requirements with your broker at 1 Palm.

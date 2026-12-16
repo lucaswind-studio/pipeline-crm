@@ -13,6 +13,8 @@ import { localDateOf } from '../shared/time.ts';
 import { createContactService } from './services/contacts.ts';
 import { createComplianceService } from './services/compliance.ts';
 import { createCallingService } from './services/calling.ts';
+import { createTaskService } from './services/tasks.ts';
+import { createCalendarService } from './services/calendar.ts';
 import { registerContactRoutes } from './routes/contacts.ts';
 import { commitImport, previewImport, type ImportRequest } from './services/importer.ts';
 import { templateCsv } from '../shared/csvImport.ts';
@@ -99,6 +101,38 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.post('/api/skip', (req, reply) => {
     void reply.status(201);
     return calling.logSkip(req.body);
+  });
+
+  const tasks = createTaskService(repos, clock);
+  type IdParams = { id: string };
+  app.get('/api/tasks', () => tasks.list());
+  app.post('/api/tasks', (req, reply) => {
+    void reply.status(201);
+    return tasks.create(req.body);
+  });
+  app.patch('/api/tasks/:id', (req) => tasks.update((req.params as IdParams).id, req.body));
+  app.post('/api/tasks/:id/complete', (req) => tasks.complete((req.params as IdParams).id));
+  app.post('/api/tasks/:id/reopen', (req) => tasks.reopen((req.params as IdParams).id));
+  app.delete('/api/tasks/:id', (req, reply) => {
+    tasks.remove((req.params as IdParams).id);
+    void reply.status(204);
+    return null;
+  });
+
+  const calendar = createCalendarService(repos, clock);
+  const daysParam = (q: unknown) => {
+    const n = Number((q as { days?: string }).days);
+    return Number.isFinite(n) && n >= 1 && n <= 366 ? Math.floor(n) : undefined;
+  };
+  app.get('/api/calendar/status', () => calendar.status());
+  app.get('/api/calendar/preview', (req) => calendar.preview(daysParam(req.query)));
+  app.get('/api/calendar.ics', (req, reply) => {
+    const { ics } = calendar.exportIcs(daysParam(req.query));
+    void reply
+      .header('Content-Type', 'text/calendar; charset=utf-8')
+      .header('Content-Disposition', 'attachment; filename="pipeline.ics"')
+      .header('Cache-Control', 'no-store');
+    return ics;
   });
 
   app.post('/api/intake/preview', (req) =>

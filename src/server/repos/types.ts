@@ -42,6 +42,9 @@ export interface ActivitiesRepo {
 
 export interface TasksRepo {
   add(t: Task): Task;
+  get(id: string): Task | null;
+  update(id: string, patch: Partial<Omit<Task, 'id' | 'createdAt'>>): Task | null;
+  remove(id: string): boolean;
   listAll(): Task[];
   listForContact(contactId: string): Task[];
 }

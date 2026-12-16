@@ -14,7 +14,7 @@ export function pcpaoUrl(c: Pick<Contact, 'propertyAddress'>): string {
   return `https://www.pcpao.gov/quick-search?qu=1&input=${encodeURIComponent(addr)}&search_option=address`;
 }
 
-/** Sunbiz entity-name search for an LLC owner; the plain search page otherwise. */
+/** Sunbiz entity-name search for an LLC owner (verified by Lucas 2026-12-16 to land on the results list); the plain search page otherwise. */
 export function sunbizUrl(c: Pick<Contact, 'isLLC' | 'ownerOfRecord'>): string {
   const name = c.ownerOfRecord?.trim();
   if (!c.isLLC || !name) return SUNBIZ_NAME_SEARCH;

@@ -440,6 +440,24 @@ export function createSqliteRepositories(
       listAll() {
         return (db.prepare('SELECT * FROM tasks ORDER BY dueDate').all() as Row[]).map(rowToTask);
       },
+      get(id) {
+        const r = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as Row | undefined;
+        return r ? rowToTask(r) : null;
+      },
+      update(id, patch) {
+        const cur = repos.tasks.get(id);
+        if (!cur) return null;
+        const next: Task = { ...cur, ...patch };
+        db.prepare(
+          `UPDATE tasks SET title = @title, dueDate = @dueDate, dueTime = @dueTime, priority = @priority,
+             status = @status, contactId = @contactId, recurrence = @recurrence, completedAt = @completedAt
+           WHERE id = @id`,
+        ).run({ ...next, recurrence: next.recurrence ? JSON.stringify(next.recurrence) : null });
+        return next;
+      },
+      remove(id) {
+        return db.prepare('DELETE FROM tasks WHERE id = ?').run(id).changes > 0;
+      },
       listForContact(contactId) {
         return (
           db

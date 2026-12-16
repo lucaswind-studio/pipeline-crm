@@ -192,3 +192,34 @@ export const activityInputSchema = z
     timestamp: z.iso.datetime({ offset: true }).optional(),
   })
   .strict();
+
+const recurrenceSchema = z
+  .object({
+    freq: z.enum(['daily', 'weekdays', 'weekly', 'monthly']),
+    interval: z.number().int().min(1).max(365),
+  })
+  .strict();
+
+const taskFields = {
+  title: z.string().trim().min(1, 'Enter a title').max(300),
+  dueDate: localDate,
+  dueTime: hhmm.nullable().optional(),
+  priority: z.enum(['low', 'normal', 'high']).optional(),
+  contactId: z.string().nullable().optional(),
+  recurrence: recurrenceSchema.nullable().optional(),
+};
+
+export const taskCreateSchema = z.preprocess(blankToNull, z.object(taskFields).strict());
+export const taskPatchSchema = z.preprocess(
+  blankToNull,
+  z
+    .object({
+      title: taskFields.title.optional(),
+      dueDate: localDate.optional(),
+      dueTime: taskFields.dueTime,
+      priority: taskFields.priority,
+      contactId: taskFields.contactId,
+      recurrence: taskFields.recurrence,
+    })
+    .strict(),
+);

@@ -12,6 +12,9 @@ import { Banner, Button, Card, Field, PageHeader, inputClass } from '../componen
 import { dateTime, money, shortDate } from '../format.ts';
 import { SECTIONS, type FieldDef } from './contactFields.ts';
 import { EligibilityBanner, PrepChecklist } from '../components/PrepChecklist.tsx';
+import { TaskForm } from '../components/TaskForm.tsx';
+import { TaskList } from '../components/TaskList.tsx';
+import { localDateOf } from '../../shared/time.ts';
 
 type Draft = Record<string, unknown> & { phones: Phone[]; emails: Email[] };
 
@@ -301,23 +304,22 @@ export function ContactDetailScreen() {
 
         <div className="grid gap-6 md:grid-cols-2">
           <Card title="Tasks">
-            {detail.tasks.length === 0 ? (
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                No tasks. Task management arrives in phase 6.
-              </p>
-            ) : (
-              <ul className="space-y-2 text-sm">
-                {detail.tasks.map((t) => (
-                  <li
-                    key={t.id}
-                    className={t.status === 'done' ? 'text-gray-400 line-through' : ''}
-                  >
-                    {shortDate(t.dueDate, tz)}
-                    {t.dueTime ? ` ${t.dueTime}` : ''} · {t.title}
-                  </li>
-                ))}
-              </ul>
+            {detail.tasks.length > 0 && (
+              <div className="mb-4">
+                <TaskList
+                  tasks={detail.tasks.map((t) => ({ ...t, contactName: null }))}
+                  timeZone={tz}
+                  showContact={false}
+                  onComplete={(id) => void api.completeTask(id).then(load)}
+                  onReopen={(id) => void api.reopenTask(id).then(load)}
+                />
+              </div>
             )}
+            <TaskForm
+              today={localDateOf(new Date(), tz)}
+              contact={{ id: c.id, name: displayName(c) }}
+              onSaved={() => void load()}
+            />
           </Card>
           <Card title="Deals">
             {detail.deals.length === 0 ? (

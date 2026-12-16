@@ -32,6 +32,20 @@ import type { Eligibility, PrepStep } from '../shared/compliance.ts';
 import type { InternalDncEntry, MlsStatus, Outcome, SkipLedgerEntry } from '../shared/types.ts';
 import type { QueueItem, QueueMode } from '../shared/queue.ts';
 import type { SkipStatus } from '../shared/skip.ts';
+import type { TaskRow } from '../server/services/tasks.ts';
+import type { CalendarStatus } from '../server/services/calendar.ts';
+import type { CalendarItem, CalendarRange } from '../shared/ics.ts';
+
+export type { TaskRow, CalendarStatus, CalendarItem };
+
+export interface TaskInput {
+  title?: string;
+  dueDate?: string;
+  dueTime?: string | null;
+  priority?: 'low' | 'normal' | 'high';
+  contactId?: string | null;
+  recurrence?: { freq: 'daily' | 'weekdays' | 'weekly' | 'monthly'; interval: number } | null;
+}
 
 export interface SkipSummary extends SkipStatus {
   pacing: { label: string; credits: number }[];
@@ -148,6 +162,24 @@ export const api = {
       body,
     ),
   skip: () => request<SkipSummary>('GET', '/api/skip'),
+  tasks: () => request<TaskRow[]>('GET', '/api/tasks'),
+  createTask: (body: TaskInput) => request<Task>('POST', '/api/tasks', body),
+  updateTask: (id: string, body: TaskInput) =>
+    request<Task>('PATCH', `/api/tasks/${encodeURIComponent(id)}`, body),
+  completeTask: (id: string) =>
+    request<{ done: Task; next: Task | null }>(
+      'POST',
+      `/api/tasks/${encodeURIComponent(id)}/complete`,
+    ),
+  reopenTask: (id: string) => request<Task>('POST', `/api/tasks/${encodeURIComponent(id)}/reopen`),
+  deleteTask: (id: string) => request<null>('DELETE', `/api/tasks/${encodeURIComponent(id)}`),
+  calendarStatus: () => request<CalendarStatus>('GET', '/api/calendar/status'),
+  calendarPreview: (days: number) =>
+    request<{ items: CalendarItem[]; range: CalendarRange }>(
+      'GET',
+      `/api/calendar/preview?days=${days}`,
+    ),
+  calendarFileUrl: (days: number) => `/api/calendar.ics?days=${days}`,
   logSkip: (body: { date?: string; searchType: 'name' | 'address'; note?: string | null }) =>
     request<SkipLedgerEntry>('POST', '/api/skip', body),
 };

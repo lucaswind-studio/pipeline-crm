@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import type { InternalDncEntry, Settings } from '../../shared/types.ts';
 import { formatPhone } from '../../shared/phone.ts';
 import { planningTakeHome } from '../../shared/settings.ts';
-import { api, type SkipSummary } from '../api.ts';
+import { api, type CalendarItem, type CalendarStatus, type SkipSummary } from '../api.ts';
 import { applyTheme, useApp } from '../AppContext.tsx';
 import {
   Banner,
@@ -14,7 +14,7 @@ import {
   PageHeader,
   inputClass,
 } from '../components/ui.tsx';
-import { money, relativeTime, shortDate } from '../format.ts';
+import { dateTime, money, relativeTime, shortDate } from '../format.ts';
 
 type Notice = { tone: 'info' | 'error'; text: string } | null;
 
@@ -258,9 +258,6 @@ function SettingsForm({ settings }: { settings: Settings }) {
               </Button>
             </div>
           </fieldset>
-          <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
-            The credit ledger and the 90-used warning arrive in phase 5.
-          </p>
         </Card>
 
         <Card title="Calendar export">
@@ -293,6 +290,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
               </span>
             </span>
           </label>
+          <CalendarExport defaultDays={settings.calendarRangeDays} timezone={settings.timezone} />
         </Card>
 
         <Card title="General">
@@ -651,5 +649,98 @@ function SkipLedgerCard({ timezone }: { timezone: string }) {
         </table>
       )}
     </Card>
+  );
+}
+
+const RANGE_CHOICES = [7, 14, 30, 60, 90];
+
+function CalendarExport({ defaultDays, timezone }: { defaultDays: number; timezone: string }) {
+  const [days, setDays] = useState(defaultDays);
+  const [items, setItems] = useState<CalendarItem[] | null>(null);
+  const [status, setStatus] = useState<CalendarStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    Promise.all([api.calendarPreview(days), api.calendarStatus()])
+      .then(([p, st]) => {
+        if (!live) return;
+        setItems(p.items);
+        setStatus(st);
+      })
+      .catch((e: unknown) => live && setError(e instanceof Error ? e.message : 'Could not load.'));
+    return () => {
+      live = false;
+    };
+  }, [days]);
+
+  async function download() {
+    setBusy(true);
+    try {
+      const res = await fetch(api.calendarFileUrl(days));
+      if (!res.ok) throw new Error(`Export failed (${res.status})`);
+      const url = URL.createObjectURL(new Blob([await res.text()], { type: 'text/calendar' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'pipeline.ics';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setStatus(await api.calendarStatus());
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Export failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const choices = RANGE_CHOICES.includes(defaultDays)
+    ? RANGE_CHOICES
+    : [...RANGE_CHOICES, defaultDays].sort((a, b) => a - b);
+
+  return (
+    <div className="mt-5 border-t border-gray-200 pt-5 dark:border-gray-800">
+      {error && <Banner tone="error">{error}</Banner>}
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          aria-label="Export range"
+          className={`${inputClass} w-44!`}
+          value={days}
+          onChange={(e) => setDays(Number(e.target.value))}
+        >
+          {choices.map((d) => (
+            <option key={d} value={d}>
+              Next {d} days
+            </option>
+          ))}
+        </select>
+        <Button variant="primary" onClick={() => void download()} disabled={busy}>
+          Export calendar (.ics)
+        </Button>
+        {items && (
+          <span className="text-sm text-gray-600 dark:text-gray-400">
+            {items.length} {items.length === 1 ? 'event' : 'events'}
+          </span>
+        )}
+      </div>
+      <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+        Last exported {status?.lastExportAt ? relativeTime(status.lastExportAt, timezone) : 'never'}
+        {status?.changedSinceExport && ' · items have changed since then'}. Import the file into
+        your Pipeline calendar in Google Calendar; the README has the steps.
+      </p>
+      {items && items.length > 0 && (
+        <ul className="mt-3 max-h-64 space-y-1 overflow-y-auto text-sm">
+          {items.map((i) => (
+            <li key={i.uid} className="flex gap-3">
+              <span className="w-36 shrink-0 text-gray-500 tabular-nums">
+                {dateTime(i.start, timezone)}
+              </span>
+              <span>{i.summary}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
