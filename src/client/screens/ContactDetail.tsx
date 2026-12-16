@@ -581,7 +581,7 @@ function PhonesView({
         {phones.map((p) => (
           <li key={p.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
             {p.internalDnc ? (
-              <span className="font-medium text-gray-400 tabular-nums line-through">
+              <span className="font-medium text-gray-500 tabular-nums line-through">
                 {formatPhone(p.number)}
               </span>
             ) : (
@@ -593,7 +593,7 @@ function PhonesView({
               </a>
             )}
             {p.label && <span className="text-gray-500 dark:text-gray-400">{p.label}</span>}
-            <span className="text-xs text-gray-400">{p.source.replace('_', ' ')}</span>
+            <span className="text-xs text-gray-500">{p.source.replace('_', ' ')}</span>
             {p.internalDnc ? (
               <span className="rounded bg-red-50 px-1.5 py-0.5 text-xs font-medium text-red-700 dark:bg-red-950 dark:text-red-300">
                 Do not call (internal)

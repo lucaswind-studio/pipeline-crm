@@ -178,27 +178,39 @@ export function createSqliteRepositories(
     c.emails.forEach((e, i) => insertEmail.run({ ...e, contactId: c.id, position: i }));
   }
 
-  function loadContacts(rows: Row[]): Contact[] {
+  function loadContacts(rows: Row[], whole = false): Contact[] {
     if (rows.length === 0) return [];
-    const ids = rows.map((r) => String(r.id));
-    // Chunk to stay under SQLite's bound-parameter limit.
     const phoneRows: Row[] = [];
     const emailRows: Row[] = [];
-    for (let i = 0; i < ids.length; i += 500) {
-      const chunk = ids.slice(i, i + 500);
-      const q = chunk.map(() => '?').join(',');
-      phoneRows.push(
-        ...(db
-          .prepare(`SELECT * FROM phones WHERE contactId IN (${q}) ORDER BY position`)
-          .all(...chunk) as Row[]),
-      );
-      emailRows.push(
-        ...(db
-          .prepare(`SELECT * FROM emails WHERE contactId IN (${q}) ORDER BY position`)
-          .all(...chunk) as Row[]),
-      );
+    if (whole) {
+      // Whole table: two scans beat thousands of IN() lookups.
+      phoneRows.push(...(db.prepare('SELECT * FROM phones ORDER BY position').all() as Row[]));
+      emailRows.push(...(db.prepare('SELECT * FROM emails ORDER BY position').all() as Row[]));
+    } else {
+      const ids = rows.map((r) => String(r.id));
+      // Chunk to stay under SQLite's bound-parameter limit.
+      for (let i = 0; i < ids.length; i += 500) {
+        const chunk = ids.slice(i, i + 500);
+        const q = chunk.map(() => '?').join(',');
+        phoneRows.push(
+          ...(db
+            .prepare(`SELECT * FROM phones WHERE contactId IN (${q}) ORDER BY position`)
+            .all(...chunk) as Row[]),
+        );
+        emailRows.push(
+          ...(db
+            .prepare(`SELECT * FROM emails WHERE contactId IN (${q}) ORDER BY position`)
+            .all(...chunk) as Row[]),
+        );
+      }
     }
-    const phones = groupBy(phoneRows, (r) => rowToPhone(r, isDnc));
+    // One read of the do-not-call list instead of one query per phone.
+    const dnc =
+      phoneRows.length > 20
+        ? new Set(db.prepare('SELECT number FROM internal_dnc').pluck().all() as string[])
+        : null;
+    const dncCheck = dnc ? (n: string) => dnc.has(n) : isDnc;
+    const phones = groupBy(phoneRows, (r) => rowToPhone(r, dncCheck));
     const emails = groupBy(emailRows, (r) => ({
       id: String(r.id),
       address: String(r.address),
@@ -371,7 +383,10 @@ export function createSqliteRepositories(
         return [...out.values()];
       },
       listAll() {
-        return loadContacts(db.prepare('SELECT * FROM contacts ORDER BY createdAt').all() as Row[]);
+        return loadContacts(
+          db.prepare('SELECT * FROM contacts ORDER BY createdAt').all() as Row[],
+          true,
+        );
       },
       count(opts) {
         const sql = opts?.includeArchived

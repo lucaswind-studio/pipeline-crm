@@ -8,6 +8,8 @@ import { useApp } from '../AppContext.tsx';
 import { Banner, Button, PageHeader, inputClass } from '../components/ui.tsx';
 import { shortDate } from '../format.ts';
 
+const PAGE = 100;
+
 export function VerifyTodayScreen() {
   const { settings, bumpData } = useApp();
   const tz = settings?.timezone ?? 'America/New_York';
@@ -17,6 +19,8 @@ export function VerifyTodayScreen() {
     null,
   );
   const [busy, setBusy] = useState(false);
+  // Rendering thousands of rows at once is slow; show a page at a time.
+  const [shown, setShown] = useState(PAGE);
 
   const load = useCallback(async () => {
     const r = await api.verifyToday();
@@ -126,7 +130,7 @@ export function VerifyTodayScreen() {
         )}
 
         <ul className="divide-y divide-gray-100 rounded-xl bg-white ring-1 ring-gray-200 dark:divide-gray-800 dark:bg-gray-900 dark:ring-gray-800">
-          {all.map((r) => (
+          {all.slice(0, shown).map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-3 px-3 py-3">
               <input
                 type="checkbox"
@@ -186,6 +190,14 @@ export function VerifyTodayScreen() {
             </li>
           ))}
         </ul>
+        {all.length > shown && (
+          <div className="flex items-center justify-center gap-3">
+            <span className="text-sm text-gray-500 dark:text-gray-400">
+              Showing {shown} of {all.length}. Select all still covers every one.
+            </span>
+            <Button onClick={() => setShown((n) => n + PAGE)}>Show {PAGE} more</Button>
+          </div>
+        )}
       </div>
     </>
   );

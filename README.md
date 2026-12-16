@@ -3,14 +3,15 @@
 A personal residential real estate CRM and daily call tool. It runs only on this computer:
 no login, no cloud, no analytics. All data lives in `data/pipeline.db`.
 
-> Status: phase 6 of 9 (contacts, quick add, deep links, CSV intake with merging, compliance gate, call queue,
-> Skip Genie ledger, tasks, calendar export, deals and income, dashboard). Press **N**
-> anywhere to quick-add a contact.
+The daily loop: **Intake** (import a batch) → **prep checklist** per contact → **Call Queue** → log the outcome →
+follow-up. Press **N** anywhere to quick-add a contact.
 
 ## First-time setup
 
 1. Install **Node.js LTS** (version 22 or newer) from <https://nodejs.org>. This is the only install.
 2. Get the code: `git clone https://github.com/lucaswind-studio/pipeline-crm` (or download the ZIP from GitHub).
+   On Windows, keep the folder **outside OneDrive** (for example `C:\Users\<you>\Projects\pipeline-crm`) so OneDrive
+   doesn't try to sync the database while it's open.
 
 ## Start the app
 
@@ -24,8 +25,22 @@ The server listens on `127.0.0.1` only, so nothing else on your network can reac
 
 ### Updating
 
-Run `git pull` in the folder, then start the app as usual. The launch script reinstalls and rebuilds only if
-something changed.
+Close the Pipeline window, run `git pull` in the folder, then start the app as usual. The launch script reinstalls and
+rebuilds only if something changed. Your data in `data/` is never touched by an update.
+
+### Demo data
+
+Settings → Data and backups → **Load demo data** adds 22 clearly fake contacts (555 numbers, "Demo" names) with
+history, tasks and deals so every screen has something to show. **Clear demo data** removes them and everything
+attached to them, and nothing else.
+
+## Contacts
+
+Search by name, address, owner, MLS number, phone or email; filter by type and stage. The list stays fast with
+thousands of contacts. A contact's screen has every field, the prep checklist, the activity timeline, tasks, deals,
+and plain links that open in a new tab: PCPAO (searches the property address), Sunbiz (searches the LLC name), Skip
+Genie and Matrix (home pages). Phone numbers are `tel:` links and emails are `mailto:` links; the app never dials,
+texts or emails on its own. Contacts are archived, never deleted.
 
 ## Importing a batch (Intake)
 
@@ -85,8 +100,8 @@ view until you reload the page.
 
 Settings shows credits used this billing cycle, the cycle dates (restarting on your renewal day each month), a
 warning at 90% used, your pacing plan, and every search this cycle. Searches marked from a contact's prep checklist are
-logged automatically; log searches made outside the app by hand. **Set your real renewal date in Settings**: the
-default is a placeholder.
+logged automatically; log searches made outside the app by hand. The renewal date is set to the 14th; change it in
+Settings if your billing date moves.
 
 ## Tasks
 
@@ -115,6 +130,7 @@ queue handles those, and they would flood your calendar.
 4. In Google Calendar: **Settings** (gear) → **Import & export** → choose `pipeline.ics` → **Add to calendar:
    Pipeline** → **Import**.
 5. Test with one event first: export when you have a single task, import it, and check that the reminder email arrives.
+   Then change that task's time, export and import again, and check that the event moved rather than doubled.
 
 **Updating:** export and import again whenever things change (the dashboard will remind you when the last export is
 over 3 days old or items changed). Every event keeps the same ID between exports, so a re-import updates it rather
@@ -182,7 +198,9 @@ Layout: `src/shared` (types and business rules as pure functions), `src/server` 
 
 ## Known limits
 
-- Single computer. No phone app and no sync.
+- Single computer. No phone app and no sync. Pipeline runs only while its window is open and the computer is awake.
+- No connections to Matrix, Skip Genie, PCPAO, Sunbiz or Gmail. Data comes in by CSV import or typing.
+- Verify today shows 100 contacts at a time (**Show 100 more**); Select all still covers every one.
 - Calendar re-imports update events but never delete them; remove finished or cancelled events in Google by hand.
 - Does not scrub against the National or Florida Do Not Call lists. Do that outside the app before calling, and
   confirm requirements with your broker at 1 Palm.

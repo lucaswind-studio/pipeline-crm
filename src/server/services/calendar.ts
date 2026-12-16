@@ -8,6 +8,7 @@ import {
   type CalendarRange,
 } from '../../shared/ics.ts';
 import type { Clock } from '../../shared/compliance.ts';
+import type { Contact } from '../../shared/types.ts';
 
 export interface CalendarStatus {
   lastExportAt: string | null;
@@ -21,14 +22,17 @@ export interface CalendarStatus {
 const STALE_MS = 3 * 86_400_000;
 
 export function createCalendarService(repos: Repositories, clock: () => Date) {
-  const collect = (days?: number): { items: CalendarItem[]; range: CalendarRange } => {
+  const collect = (
+    days?: number,
+    preloaded?: Contact[],
+  ): { items: CalendarItem[]; range: CalendarRange } => {
     const s = repos.settings.get();
     const clk: Clock = { now: clock(), timeZone: s.timezone };
     const range = calendarRange(clk, days ?? s.calendarRangeDays);
     const items = calendarItems(
       {
         tasks: repos.tasks.listAll(),
-        contacts: repos.contacts.listAll(),
+        contacts: preloaded ?? repos.contacts.listAll(),
         lastDial: repos.activities.lastDials(),
       },
       s,
@@ -53,9 +57,10 @@ export function createCalendarService(repos: Repositories, clock: () => Date) {
       return { ics: buildIcs(items, now), count: items.length };
     },
 
-    status(): CalendarStatus {
+    /** Pass contacts already loaded (the dashboard has them) to skip a second full read. */
+    status(preloaded?: Contact[]): CalendarStatus {
       const last = repos.meta.get('lastCalendarExportAt');
-      const { items } = collect();
+      const { items } = collect(undefined, preloaded);
       const hash = repos.meta.get('lastCalendarExportHash');
       return {
         lastExportAt: last,

@@ -503,7 +503,7 @@ function PhonePicker({
           return (
             <li key={p.id}>
               <label
-                className={`flex min-h-9 items-center gap-2 ${blocked ? 'text-gray-400 line-through' : ''}`}
+                className={`flex min-h-9 items-center gap-2 ${blocked ? 'text-gray-500 line-through' : ''}`}
               >
                 <input
                   type="radio"

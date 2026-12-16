@@ -67,7 +67,8 @@ export function createDashboardService(repos: Repositories, clock: () => Date) {
         });
 
       const sk = skipStatus(repos.skipLedger.listAll(), s, today);
-      const contacts = repos.contacts.listAll().filter((c) => !c.archived);
+      const all = repos.contacts.listAll();
+      const contacts = all.filter((c) => !c.archived);
 
       return {
         today,
@@ -88,7 +89,7 @@ export function createDashboardService(repos: Repositories, clock: () => Date) {
           allowance: sk.allowance,
           warn: sk.warn,
         },
-        calendar: calendar.status(),
+        calendar: calendar.status(all),
         queueCount: buildQueue(contacts, repos.activities.lastDials(), clk, 'main').length,
       };
     },

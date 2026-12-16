@@ -11,7 +11,7 @@ const ICON: Record<StepState, { mark: string; cls: string; sr: string }> = {
   todo: { mark: '', cls: 'ring-2 ring-gray-300 dark:ring-gray-600', sr: 'To do' },
   blocked: { mark: '!', cls: 'bg-red-600 text-white', sr: 'Blocked' },
   warn: { mark: '!', cls: 'bg-amber-400 text-gray-900', sr: 'Warning' },
-  na: { mark: '–', cls: 'bg-gray-100 text-gray-400 dark:bg-gray-800', sr: 'Not needed' },
+  na: { mark: '–', cls: 'bg-gray-100 text-gray-500 dark:bg-gray-800', sr: 'Not needed' },
 };
 
 const linkCls =

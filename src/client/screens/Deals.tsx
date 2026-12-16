@@ -151,7 +151,7 @@ function Tile({
     <div className="rounded-xl bg-white p-5 ring-1 ring-gray-200 dark:bg-gray-900 dark:ring-gray-800">
       <p className="text-sm text-gray-600 dark:text-gray-400">{label}</p>
       <p
-        className={`mt-1 text-2xl font-semibold tabular-nums ${muted ? 'text-gray-400 dark:text-gray-500' : ''}`}
+        className={`mt-1 text-2xl font-semibold tabular-nums ${muted ? 'text-gray-500 dark:text-gray-400' : ''}`}
       >
         {value}
       </p>
@@ -219,7 +219,7 @@ function DealItem({
             {STATUS_LABEL[d.status]}
           </span>
           <p
-            className={`mt-1 text-xl font-semibold tabular-nums ${d.status === 'closed' ? '' : 'text-gray-400 dark:text-gray-500'}`}
+            className={`mt-1 text-xl font-semibold tabular-nums ${d.status === 'closed' ? '' : 'text-gray-500 dark:text-gray-400'}`}
           >
             {money(d.takeHome)}
           </p>

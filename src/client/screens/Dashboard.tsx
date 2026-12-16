@@ -250,7 +250,7 @@ function IncomeCard({ d }: { d: Dashboard }) {
         max={i.quarterTarget}
         label={`${q} take-home toward target`}
       />
-      <p className="mt-4 text-sm text-gray-400 dark:text-gray-500">
+      <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">
         Pending, not counted: <span className="tabular-nums">{money(i.pending)}</span> (
         {i.pendingCount})
       </p>

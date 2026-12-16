@@ -508,7 +508,7 @@ function InternalDncCard() {
             <li key={d.number} className="flex justify-between gap-4 py-2">
               <span className="tabular-nums">{formatPhone(d.number)}</span>
               <span className="truncate text-gray-500 dark:text-gray-400">{d.reason ?? ''}</span>
-              <span className="shrink-0 text-gray-400">{d.addedAt.slice(0, 10)}</span>
+              <span className="shrink-0 text-gray-500">{d.addedAt.slice(0, 10)}</span>
             </li>
           ))}
         </ul>

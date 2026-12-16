@@ -49,13 +49,11 @@ export interface OutcomeEffect {
  * Convert a local date + "HH:mm" in a time zone to a UTC instant. Iterates on the zone offset,
  * so it is correct on DST transition days.
  */
-export function zonedInstant(date: LocalDate, hhmm: string, timeZone: string): IsoInstant {
-  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
-  const [hh, mm] = hhmm.split(':').map(Number) as [number, number];
-  const wanted = Date.UTC(y, m - 1, d, hh, mm);
-  let t = wanted;
-  for (let i = 0; i < 3; i++) {
-    const parts = new Intl.DateTimeFormat('en-US', {
+const minuteFormatters = new Map<string, Intl.DateTimeFormat>();
+function minuteFormatter(timeZone: string): Intl.DateTimeFormat {
+  let f = minuteFormatters.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-US', {
       timeZone,
       hourCycle: 'h23',
       year: 'numeric',
@@ -63,7 +61,19 @@ export function zonedInstant(date: LocalDate, hhmm: string, timeZone: string): I
       day: '2-digit',
       hour: '2-digit',
       minute: '2-digit',
-    }).formatToParts(new Date(t));
+    });
+    minuteFormatters.set(timeZone, f);
+  }
+  return f;
+}
+
+export function zonedInstant(date: LocalDate, hhmm: string, timeZone: string): IsoInstant {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  const [hh, mm] = hhmm.split(':').map(Number) as [number, number];
+  const wanted = Date.UTC(y, m - 1, d, hh, mm);
+  let t = wanted;
+  for (let i = 0; i < 3; i++) {
+    const parts = minuteFormatter(timeZone).formatToParts(new Date(t));
     const g = (k: string) => Number(parts.find((p) => p.type === k)?.value);
     const shown = Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'));
     t += wanted - shown;

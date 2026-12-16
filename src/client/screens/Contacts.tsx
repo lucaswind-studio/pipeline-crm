@@ -191,7 +191,7 @@ function ContactRow({ c, tz }: { c: ContactSummary; tz: string }) {
               Off-limits
             </span>
           )}
-          {c.isDemo && <span className="ml-2 text-xs text-gray-400">demo</span>}
+          {c.isDemo && <span className="ml-2 text-xs text-gray-500">demo</span>}
         </span>
         <span className="block truncate text-sm text-gray-500 dark:text-gray-400">
           {where || ' '}

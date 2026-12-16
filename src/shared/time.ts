@@ -1,14 +1,26 @@
 import type { IsoInstant, LocalDate } from './types.ts';
 
+const dayFormatters = new Map<string, Intl.DateTimeFormat>();
+
+/** Creating an Intl formatter is slow; this runs per activity in stats, so cache one per zone. */
+function dayFormatter(timeZone: string): Intl.DateTimeFormat {
+  let f = dayFormatters.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    dayFormatters.set(timeZone, f);
+  }
+  return f;
+}
+
 /** Calendar date (YYYY-MM-DD) of an instant in the given IANA time zone. */
 export function localDateOf(instant: Date | IsoInstant, timeZone: string): LocalDate {
   const d = typeof instant === 'string' ? new Date(instant) : instant;
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(d);
+  const parts = dayFormatter(timeZone).formatToParts(d);
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
   return `${get('year')}-${get('month')}-${get('day')}`;
 }

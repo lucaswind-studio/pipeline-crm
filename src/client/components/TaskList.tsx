@@ -51,7 +51,7 @@ export function TaskList({
               onChange={() => (done ? onReopen(t.id) : onComplete(t.id))}
             />
             <div className="min-w-0 flex-1 py-2">
-              <p className={`text-sm font-medium ${done ? 'text-gray-400 line-through' : ''}`}>
+              <p className={`text-sm font-medium ${done ? 'text-gray-500 line-through' : ''}`}>
                 {t.title}
                 {t.priority !== 'normal' && !done && (
                   <span
