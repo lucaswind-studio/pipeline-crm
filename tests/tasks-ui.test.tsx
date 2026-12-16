@@ -58,5 +58,5 @@ it('adds a recurring task for today, completes it, and the next one appears in U
   const all = repos.tasks.listAll();
   expect(all.map((t) => t.status).sort()).toEqual(['done', 'open']);
   const today = localDateOf(new Date(), 'America/New_York');
-  expect(all.find((t) => t.status === 'open')?.dueDate > today).toBe(true);
+  expect((all.find((t) => t.status === 'open')?.dueDate ?? '') > today).toBe(true);
 });
