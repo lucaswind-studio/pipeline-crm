@@ -3,7 +3,8 @@
 A personal residential real estate CRM and daily call tool. It runs only on this computer:
 no login, no cloud, no analytics. All data lives in `data/pipeline.db`.
 
-> Status: phase 4 of 9 (contacts, quick add, deep links, CSV intake with merging, compliance gate). Press **N**
+> Status: phase 5 of 9 (contacts, quick add, deep links, CSV intake with merging, compliance gate, call queue,
+> Skip Genie ledger). Press **N**
 > anywhere to quick-add a contact.
 
 ## First-time setup
@@ -56,6 +57,36 @@ An expired contact reaches the call queue only when all of these hold:
 Skip tracing is only allowed when the planned call date is within two days, and every skip logs a credit. The DNC tick
 per number is advisory: unticked numbers show an amber warning but don't block. Do Not Contact removes a contact from
 every queue. Texting needs recorded consent on that number; DNC clearance is never consent.
+
+## The call queue
+
+**Call Queue** shows one contact at a time, in this order: overdue follow-ups, call-backs due today, new expireds
+(most recent expiry first), then the rest by fewest attempts. Only contacts that pass the compliance gate appear.
+Buyers and sphere contacts enter this queue only when a follow-up is due; the **Sphere** tab lists sphere contacts
+past their touch cadence (30 days unless set on the contact).
+
+The big button is a plain `tel:` link; the app never dials for you. After the call, press **1–9** (or click) to log
+the outcome:
+
+| Key | Outcome                            | What happens                                                                                                                                                 |
+| --- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1–3 | No answer, Voicemail, Wrong number | Next try in 2 days at your default time. After 6 tries with no conversation: Long-Term Follow-Up in 90 days. Wrong number relabels that number and skips it. |
+| 4   | Conversation                       | In Conversation, follow-up in 2 days                                                                                                                         |
+| 5   | Not interested                     | Long-Term Follow-Up in 90 days (buyers: Lost)                                                                                                                |
+| 6   | Appointment set                    | Listing Appointment Set (buyers: Showing), optional date and time                                                                                            |
+| 7   | Call back later                    | Asks for a date and time, required                                                                                                                           |
+| 8   | Relisted elsewhere                 | Marked Active, follow-up in 6 months                                                                                                                         |
+| 9   | Do not call                        | Asks to confirm, then adds every number to the internal do-not-call list and sets Do Not Contact                                                             |
+
+Keys are ignored while you type a note. **Skip for now** moves on without logging. Contacts you've handled stay out of
+view until you reload the page.
+
+## Skip Genie credits
+
+Settings shows credits used this billing cycle, the cycle dates (restarting on your renewal day each month), a
+warning at 90% used, your pacing plan, and every search this cycle. Searches marked from a contact's prep checklist are
+logged automatically; log searches made outside the app by hand. **Set your real renewal date in Settings**: the
+default is a placeholder.
 
 ## Backups
 

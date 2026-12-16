@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Contact, MlsStatus } from '../../shared/types.ts';
 import { MLS_STATUSES } from '../../shared/types.ts';
 import type { Eligibility, PrepStep, StepState } from '../../shared/compliance.ts';
 import { MATRIX_HOME, SKIP_GENIE_HOME, pcpaoUrl, sunbizUrl } from '../../shared/links.ts';
-import { api } from '../api.ts';
+import { api, type SkipSummary } from '../api.ts';
 import { Banner, Button, Card, inputClass } from './ui.tsx';
 
 const ICON: Record<StepState, { mark: string; cls: string; sr: string }> = {
@@ -171,6 +171,7 @@ export function PrepChecklist({
             >
               Mark skip traced (uses 1 credit)
             </Button>
+            <SkipCredits />
           </div>
         );
       case 'dnc':
@@ -245,5 +246,28 @@ export function PrepChecklist({
         </p>
       )}
     </Card>
+  );
+}
+
+/** Credits used this billing cycle, so you see the cost before marking a skip. */
+export function SkipCredits() {
+  const [s, setS] = useState<SkipSummary | null>(null);
+  useEffect(() => {
+    let live = true;
+    api
+      .skip()
+      .then((r) => live && setS(r))
+      .catch(() => undefined); // informational only
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!s) return null;
+  return (
+    <span
+      className={`text-sm ${s.warn ? 'font-medium text-amber-700 dark:text-amber-400' : 'text-gray-600 dark:text-gray-400'}`}
+    >
+      {s.used} of {s.allowance} credits used this cycle
+    </span>
   );
 }

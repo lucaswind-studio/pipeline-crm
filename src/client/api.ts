@@ -29,7 +29,22 @@ export interface ContactFilters {
 import type { ImportPreview, ImportRequest } from '../server/services/importer.ts';
 import type { VerifyResult, VerifyRow } from '../server/services/compliance.ts';
 import type { Eligibility, PrepStep } from '../shared/compliance.ts';
-import type { InternalDncEntry, MlsStatus } from '../shared/types.ts';
+import type { InternalDncEntry, MlsStatus, Outcome, SkipLedgerEntry } from '../shared/types.ts';
+import type { QueueItem, QueueMode } from '../shared/queue.ts';
+import type { SkipStatus } from '../shared/skip.ts';
+
+export interface SkipSummary extends SkipStatus {
+  pacing: { label: string; credits: number }[];
+  entries: SkipLedgerEntry[];
+}
+
+export interface OutcomeBody {
+  outcome: Outcome;
+  phoneId?: string | null;
+  note?: string | null;
+  callbackAt?: string | null;
+  appointmentAt?: string | null;
+}
 
 export type { VerifyRow };
 
@@ -125,4 +140,14 @@ export const api = {
     notes?: string | null;
     outcome?: string | null;
   }) => request<Activity>('POST', '/api/activities', body),
+  queue: (mode: QueueMode) => request<{ items: QueueItem[] }>('GET', `/api/queue?mode=${mode}`),
+  logOutcome: (id: string, body: OutcomeBody) =>
+    request<{ contact: Contact; celebrate: boolean; blocked: string[] }>(
+      'POST',
+      `/api/contacts/${encodeURIComponent(id)}/outcome`,
+      body,
+    ),
+  skip: () => request<SkipSummary>('GET', '/api/skip'),
+  logSkip: (body: { date?: string; searchType: 'name' | 'address'; note?: string | null }) =>
+    request<SkipLedgerEntry>('POST', '/api/skip', body),
 };

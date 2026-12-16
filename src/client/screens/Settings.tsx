@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import type { InternalDncEntry, Settings } from '../../shared/types.ts';
 import { formatPhone } from '../../shared/phone.ts';
 import { planningTakeHome } from '../../shared/settings.ts';
-import { api } from '../api.ts';
+import { api, type SkipSummary } from '../api.ts';
 import { applyTheme, useApp } from '../AppContext.tsx';
 import {
   Banner,
@@ -14,7 +14,7 @@ import {
   PageHeader,
   inputClass,
 } from '../components/ui.tsx';
-import { money, relativeTime } from '../format.ts';
+import { money, relativeTime, shortDate } from '../format.ts';
 
 type Notice = { tone: 'info' | 'error'; text: string } | null;
 
@@ -317,6 +317,8 @@ function SettingsForm({ settings }: { settings: Settings }) {
           </p>
         </Card>
 
+        <SkipLedgerCard timezone={settings.timezone} />
+
         <InternalDncCard />
 
         <DataCard
@@ -516,6 +518,137 @@ function InternalDncCard() {
         <p className="text-sm text-gray-500 dark:text-gray-400">
           {list ? 'No numbers blocked yet.' : 'Loading…'}
         </p>
+      )}
+    </Card>
+  );
+}
+
+function SkipLedgerCard({ timezone }: { timezone: string }) {
+  const [s, setS] = useState<SkipSummary | null>(null);
+  const [searchType, setSearchType] = useState<'name' | 'address'>('name');
+  const [note, setNote] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    api
+      .skip()
+      .then((r) => live && setS(r))
+      .catch((e: unknown) => live && setError(e instanceof Error ? e.message : 'Could not load.'));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  async function log(e: FormEvent) {
+    e.preventDefault();
+    try {
+      await api.logSkip({ searchType, note: note.trim() || null });
+      setS(await api.skip());
+      setNote('');
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not log.');
+    }
+  }
+
+  const pct = s && s.allowance > 0 ? Math.min(100, (s.used / s.allowance) * 100) : 0;
+
+  return (
+    <Card title="Skip Genie credits">
+      {error && <Banner tone="error">{error}</Banner>}
+      {s && (
+        <>
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            Cycle {shortDate(s.cycle.start, timezone)} to {shortDate(s.cycle.end, timezone)}
+          </p>
+          <p className="mt-2 text-2xl font-semibold tabular-nums">
+            {s.used}{' '}
+            <span className="text-base font-normal text-gray-500">of {s.allowance} used</span>
+          </p>
+          <div
+            role="progressbar"
+            aria-label="Skip Genie credits used"
+            aria-valuemin={0}
+            aria-valuemax={s.allowance}
+            aria-valuenow={s.used}
+            className="mt-2 h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800"
+          >
+            <div
+              className={`h-full ${s.warn ? 'bg-amber-500' : 'bg-accent-600'}`}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+          <p className="mt-2 text-sm">
+            {s.remaining} left · {s.usedToday} used today
+          </p>
+          {s.warn && (
+            <div className="mt-3">
+              <Banner tone="warn">
+                {s.remaining === 0
+                  ? 'No credits left this cycle.'
+                  : `Only ${s.remaining} credits left this cycle. Skip only owners you'll call in the next two days.`}
+              </Banner>
+            </div>
+          )}
+          {s.pacing.length > 0 && (
+            <ul className="mt-4 space-y-1 text-sm text-gray-600 dark:text-gray-400">
+              {s.pacing.map((p, i) => (
+                <li key={i}>
+                  {p.label}: <span className="font-medium tabular-nums">{p.credits}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+
+      <form onSubmit={(e) => void log(e)} className="mt-5 flex flex-wrap gap-2">
+        <select
+          aria-label="Search type"
+          className={`${inputClass} w-36!`}
+          value={searchType}
+          onChange={(e) => setSearchType(e.target.value === 'address' ? 'address' : 'name')}
+        >
+          <option value="name">By name</option>
+          <option value="address">By address</option>
+        </select>
+        <input
+          aria-label="Skip note"
+          placeholder="Note (optional)"
+          className={`${inputClass} min-w-48! flex-1`}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+        <Button type="submit">Log a search</Button>
+      </form>
+      <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+        Searches marked from a contact's prep checklist are logged automatically. Use this for
+        searches made outside the app.
+      </p>
+
+      {s && s.entries.length > 0 && (
+        <table className="mt-4 w-full text-sm">
+          <caption className="sr-only">Searches this cycle</caption>
+          <thead>
+            <tr className="text-left text-xs text-gray-500">
+              <th className="py-1 font-medium">Date</th>
+              <th className="py-1 font-medium">Type</th>
+              <th className="py-1 font-medium">Note</th>
+            </tr>
+          </thead>
+          <tbody>
+            {s.entries.slice(0, 50).map((e) => (
+              <tr key={e.id} className="border-t border-gray-100 dark:border-gray-800">
+                <td className="py-1.5 tabular-nums">{shortDate(e.date, timezone)}</td>
+                <td className="py-1.5">{e.searchType === 'address' ? 'Address' : 'Name'}</td>
+                <td className="py-1.5 text-gray-600 dark:text-gray-400">
+                  {e.note ?? (e.contactId ? 'From a contact' : '—')}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
     </Card>
   );

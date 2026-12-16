@@ -12,6 +12,7 @@ import { loadDemoData } from './services/seed.ts';
 import { localDateOf } from '../shared/time.ts';
 import { createContactService } from './services/contacts.ts';
 import { createComplianceService } from './services/compliance.ts';
+import { createCallingService } from './services/calling.ts';
 import { registerContactRoutes } from './routes/contacts.ts';
 import { commitImport, previewImport, type ImportRequest } from './services/importer.ts';
 import { templateCsv } from '../shared/csvImport.ts';
@@ -86,6 +87,19 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     createContactService(repos, clock),
     createComplianceService(repos, clock),
   );
+
+  const calling = createCallingService(repos, clock);
+  app.get('/api/queue', (req) =>
+    calling.queue((req.query as { mode?: string }).mode === 'sphere' ? 'sphere' : 'main'),
+  );
+  app.post('/api/contacts/:id/outcome', (req) =>
+    calling.logOutcome((req.params as { id: string }).id, req.body),
+  );
+  app.get('/api/skip', () => calling.skip());
+  app.post('/api/skip', (req, reply) => {
+    void reply.status(201);
+    return calling.logSkip(req.body);
+  });
 
   app.post('/api/intake/preview', (req) =>
     previewImport(repos, req.body as ImportRequest, clock()),

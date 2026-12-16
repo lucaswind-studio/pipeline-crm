@@ -150,7 +150,8 @@ export function loadDemoData(repos: Repositories, now: Date): { contacts: number
     });
 
     // Three weeks of activity on the expireds so later dashboards have something to show.
-    const expiredIds = ids.slice(0, 11);
+    // Only on the ones already attempted: the first four are fresh and have never been dialed.
+    const expiredIds = ids.slice(4, 11);
     const outcomes: [ActivityKind, Outcome | null][] = [
       ['dial', 'no_answer'],
       ['dial', 'voicemail'],

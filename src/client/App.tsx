@@ -9,6 +9,7 @@ import { AppProvider, useApp } from './AppContext.tsx';
 import { Banner } from './components/ui.tsx';
 import { DashboardScreen } from './screens/Dashboard.tsx';
 import { SettingsScreen } from './screens/Settings.tsx';
+import { CallQueueScreen } from './screens/CallQueue.tsx';
 import { Placeholder } from './screens/Placeholder.tsx';
 
 const NAV = [
@@ -112,7 +113,7 @@ function Shell() {
         )}
         <Routes>
           <Route path="/" element={<DashboardScreen />} />
-          <Route path="/queue" element={<Placeholder title="Call Queue" phase={5} />} />
+          <Route path="/queue" element={<CallQueueScreen />} />
           <Route path="/intake" element={<IntakeScreen />} />
           <Route path="/verify" element={<VerifyTodayScreen />} />
           <Route path="/contacts" element={<ContactsScreen />} />

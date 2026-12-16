@@ -36,6 +36,8 @@ export interface ActivitiesRepo {
   add(a: Omit<Activity, 'id'> & { id?: string }): Activity;
   listAll(): Activity[];
   listForContact(contactId: string): Activity[];
+  /** Most recent dial per contact. */
+  lastDials(): Map<string, Pick<Activity, 'outcome' | 'timestamp'>>;
 }
 
 export interface TasksRepo {

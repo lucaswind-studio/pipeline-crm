@@ -416,6 +416,17 @@ export function createSqliteRepositories(
           .prepare('SELECT * FROM activities WHERE contactId = ? ORDER BY timestamp DESC')
           .all(contactId) as Activity[];
       },
+      lastDials() {
+        // SQLite returns the row holding MAX() for bare columns in an aggregate query.
+        const rows = db
+          .prepare(
+            "SELECT contactId, outcome, MAX(timestamp) AS timestamp FROM activities WHERE kind = 'dial' AND contactId IS NOT NULL GROUP BY contactId",
+          )
+          .all() as { contactId: string; outcome: Activity['outcome']; timestamp: string }[];
+        return new Map(
+          rows.map((r) => [r.contactId, { outcome: r.outcome, timestamp: r.timestamp }]),
+        );
+      },
     },
 
     tasks: {
