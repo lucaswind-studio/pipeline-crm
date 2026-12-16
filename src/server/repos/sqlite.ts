@@ -1,0 +1,378 @@
+import type { Db } from '../db/connection.ts';
+import type {
+  Activity,
+  Contact,
+  Deal,
+  Email,
+  InternalDncEntry,
+  Phone,
+  Settings,
+  SkipLedgerEntry,
+  Task,
+} from '../../shared/types.ts';
+import { makeContact, type ContactInput } from '../../shared/contact.ts';
+import { addressKey } from '../../shared/address.ts';
+import { DEFAULT_SETTINGS } from '../../shared/settings.ts';
+import { settingsSchema } from '../../shared/validation.ts';
+import { newId } from '../../shared/id.ts';
+import type { MetaKey, Repositories } from './types.ts';
+
+type Row = Record<string, unknown>;
+
+const CONTACT_BOOL = ['archived', 'isDemo', 'isLLC', 'agreementSigned'] as const;
+const CONTACT_NULLABLE_BOOL = ['homestead'] as const;
+const CONTACT_JSON = ['tags', 'mailingAddress'] as const;
+
+/** Columns stored on the contacts table (everything except phones/emails). */
+const CONTACT_COLUMNS: (keyof Contact | 'addressKey')[] = [
+  'id',
+  'type',
+  'tags',
+  'archived',
+  'isDemo',
+  'firstName',
+  'lastName',
+  'mailingAddress',
+  'propertyAddress',
+  'addressKey',
+  'city',
+  'zip',
+  'mlsNumber',
+  'mlsStatus',
+  'mlsStatusCheckedAt',
+  'statusDate',
+  'lastListPrice',
+  'dom',
+  'priceDropCount',
+  'listingAgent',
+  'listingOffice',
+  'ownerOfRecord',
+  'ownerMailingAddress',
+  'isLLC',
+  'llcOfficers',
+  'lastSalePrice',
+  'lastSaleDate',
+  'homestead',
+  'floodOrEvacZone',
+  'permitsNote',
+  'skipOwnerName',
+  'skipMatch',
+  'skipTracedAt',
+  'skipType',
+  'plannedCallBy',
+  'trueValueLow',
+  'trueValueHigh',
+  'verdict',
+  'whyItFailed',
+  'valueAddAngle',
+  'opener',
+  'notes',
+  'offLimitsReason',
+  'letterSentAt',
+  'emailSentAt',
+  'agreementSigned',
+  'agreementSignedAt',
+  'budgetMin',
+  'budgetMax',
+  'areas',
+  'timeline',
+  'relationship',
+  'personalRelationship',
+  'desiredTouchCadenceDays',
+  'stage',
+  'source',
+  'batchId',
+  'lastContactedAt',
+  'nextFollowUpAt',
+  'attemptCount',
+  'createdAt',
+  'updatedAt',
+];
+
+function contactToRow(c: Contact): Row {
+  const row: Row = { ...c, addressKey: addressKey(c.propertyAddress, c.zip) };
+  delete row.phones;
+  delete row.emails;
+  for (const k of CONTACT_BOOL) row[k] = c[k] ? 1 : 0;
+  for (const k of CONTACT_NULLABLE_BOOL) row[k] = c[k] === null ? null : c[k] ? 1 : 0;
+  for (const k of CONTACT_JSON) row[k] = c[k] === null ? null : JSON.stringify(c[k]);
+  return row;
+}
+
+function rowToContact(row: Row, phones: Phone[], emails: Email[]): Contact {
+  const c: Row = { ...row };
+  delete c.addressKey;
+  for (const k of CONTACT_BOOL) c[k] = row[k] === 1;
+  for (const k of CONTACT_NULLABLE_BOOL) c[k] = row[k] === null ? null : row[k] === 1;
+  c.tags = JSON.parse(String(row.tags ?? '[]')) as string[];
+  c.mailingAddress = row.mailingAddress ? JSON.parse(String(row.mailingAddress)) : null;
+  c.phones = phones;
+  c.emails = emails;
+  return c as unknown as Contact;
+}
+
+function rowToPhone(row: Row, dnc: (n: string) => boolean): Phone {
+  return {
+    id: String(row.id),
+    number: String(row.number),
+    label: String(row.label),
+    source: row.source as Phone['source'],
+    dncChecked: row.dncChecked === 1,
+    dncCheckedAt: (row.dncCheckedAt as string | null) ?? null,
+    internalDnc: dnc(String(row.number)),
+    textConsent: row.textConsent === 1,
+  };
+}
+
+function groupBy<T>(rows: Row[], map: (r: Row) => T): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const r of rows) {
+    const key = String(r.contactId);
+    const list = out.get(key);
+    if (list) list.push(map(r));
+    else out.set(key, [map(r)]);
+  }
+  return out;
+}
+
+export function createSqliteRepositories(
+  db: Db,
+  clock: () => Date = () => new Date(),
+): Repositories {
+  const placeholders = CONTACT_COLUMNS.map((c) => `@${c}`).join(', ');
+  const insertContact = db.prepare(
+    `INSERT INTO contacts (${CONTACT_COLUMNS.join(', ')}) VALUES (${placeholders})`,
+  );
+  const insertPhone = db.prepare(
+    `INSERT INTO phones (id, contactId, position, number, label, source, dncChecked, dncCheckedAt, textConsent)
+     VALUES (@id, @contactId, @position, @number, @label, @source, @dncChecked, @dncCheckedAt, @textConsent)`,
+  );
+  const insertEmail = db.prepare(
+    `INSERT INTO emails (id, contactId, position, address, label) VALUES (@id, @contactId, @position, @address, @label)`,
+  );
+  const dncHas = db.prepare('SELECT 1 FROM internal_dnc WHERE number = ?').pluck();
+  const isDnc = (n: string) => dncHas.get(n) !== undefined;
+
+  function writePhonesEmails(c: Contact): void {
+    c.phones.forEach((p, i) =>
+      insertPhone.run({
+        ...p,
+        contactId: c.id,
+        position: i,
+        dncChecked: p.dncChecked ? 1 : 0,
+        textConsent: p.textConsent ? 1 : 0,
+      }),
+    );
+    c.emails.forEach((e, i) => insertEmail.run({ ...e, contactId: c.id, position: i }));
+  }
+
+  function loadContacts(rows: Row[]): Contact[] {
+    if (rows.length === 0) return [];
+    const ids = rows.map((r) => String(r.id));
+    // Chunk to stay under SQLite's bound-parameter limit.
+    const phoneRows: Row[] = [];
+    const emailRows: Row[] = [];
+    for (let i = 0; i < ids.length; i += 500) {
+      const chunk = ids.slice(i, i + 500);
+      const q = chunk.map(() => '?').join(',');
+      phoneRows.push(
+        ...(db
+          .prepare(`SELECT * FROM phones WHERE contactId IN (${q}) ORDER BY position`)
+          .all(...chunk) as Row[]),
+      );
+      emailRows.push(
+        ...(db
+          .prepare(`SELECT * FROM emails WHERE contactId IN (${q}) ORDER BY position`)
+          .all(...chunk) as Row[]),
+      );
+    }
+    const phones = groupBy(phoneRows, (r) => rowToPhone(r, isDnc));
+    const emails = groupBy(emailRows, (r) => ({
+      id: String(r.id),
+      address: String(r.address),
+      label: String(r.label),
+    }));
+    return rows.map((r) =>
+      rowToContact(r, phones.get(String(r.id)) ?? [], emails.get(String(r.id)) ?? []),
+    );
+  }
+
+  const repos: Repositories = {
+    contacts: {
+      create(input: ContactInput) {
+        const c = makeContact(input, clock());
+        db.transaction(() => {
+          insertContact.run(contactToRow(c));
+          writePhonesEmails(c);
+        })();
+        return repos.contacts.get(c.id) as Contact;
+      },
+      get(id) {
+        const row = db.prepare('SELECT * FROM contacts WHERE id = ?').get(id) as Row | undefined;
+        return row ? (loadContacts([row])[0] ?? null) : null;
+      },
+      listAll() {
+        return loadContacts(db.prepare('SELECT * FROM contacts ORDER BY createdAt').all() as Row[]);
+      },
+      count(opts) {
+        const sql = opts?.includeArchived
+          ? 'SELECT COUNT(*) FROM contacts'
+          : 'SELECT COUNT(*) FROM contacts WHERE archived = 0';
+        return db.prepare(sql).pluck().get() as number;
+      },
+      deleteDemo() {
+        return db.transaction(() => {
+          const ids = db
+            .prepare('SELECT id FROM contacts WHERE isDemo = 1')
+            .pluck()
+            .all() as string[];
+          if (ids.length === 0) return 0;
+          // Demo activity, tasks, deals and skips belong only to demo contacts; remove them too.
+          for (const t of ['activities', 'tasks', 'deals', 'skip_ledger']) {
+            db.prepare(
+              `DELETE FROM ${t} WHERE contactId IN (SELECT id FROM contacts WHERE isDemo = 1)`,
+            ).run();
+          }
+          return db.prepare('DELETE FROM contacts WHERE isDemo = 1').run().changes;
+        })();
+      },
+      hasDemo() {
+        return db.prepare('SELECT 1 FROM contacts WHERE isDemo = 1 LIMIT 1').get() !== undefined;
+      },
+    },
+
+    activities: {
+      add(a) {
+        const act: Activity = { ...a, id: a.id ?? newId() };
+        db.prepare(
+          'INSERT INTO activities (id, contactId, timestamp, kind, outcome, notes) VALUES (@id, @contactId, @timestamp, @kind, @outcome, @notes)',
+        ).run(act);
+        return act;
+      },
+      listAll() {
+        return db.prepare('SELECT * FROM activities ORDER BY timestamp').all() as Activity[];
+      },
+    },
+
+    tasks: {
+      add(t) {
+        db.prepare(
+          `INSERT INTO tasks (id, title, dueDate, dueTime, priority, status, contactId, recurrence, completedAt, createdAt)
+           VALUES (@id, @title, @dueDate, @dueTime, @priority, @status, @contactId, @recurrence, @completedAt, @createdAt)`,
+        ).run({ ...t, recurrence: t.recurrence ? JSON.stringify(t.recurrence) : null });
+        return t;
+      },
+      listAll() {
+        return (db.prepare('SELECT * FROM tasks ORDER BY dueDate').all() as Row[]).map(
+          (r) =>
+            ({ ...r, recurrence: r.recurrence ? JSON.parse(String(r.recurrence)) : null }) as Task,
+        );
+      },
+    },
+
+    deals: {
+      add(d) {
+        db.prepare(
+          `INSERT INTO deals (id, contactId, side, salePrice, commissionPct, splitPct, status, closedDate, createdAt)
+           VALUES (@id, @contactId, @side, @salePrice, @commissionPct, @splitPct, @status, @closedDate, @createdAt)`,
+        ).run(d);
+        return d;
+      },
+      listAll() {
+        return db.prepare('SELECT * FROM deals ORDER BY createdAt').all() as Deal[];
+      },
+    },
+
+    skipLedger: {
+      add(e) {
+        db.prepare(
+          'INSERT INTO skip_ledger (id, contactId, date, searchType, note) VALUES (@id, @contactId, @date, @searchType, @note)',
+        ).run(e);
+        return e;
+      },
+      listAll() {
+        return db.prepare('SELECT * FROM skip_ledger ORDER BY date').all() as SkipLedgerEntry[];
+      },
+    },
+
+    internalDnc: {
+      add(number, reason, addedAt) {
+        const entry: InternalDncEntry = {
+          number,
+          reason,
+          addedAt: addedAt ?? clock().toISOString(),
+        };
+        db.prepare(
+          'INSERT OR IGNORE INTO internal_dnc (number, reason, addedAt) VALUES (@number, @reason, @addedAt)',
+        ).run(entry);
+        return db
+          .prepare('SELECT * FROM internal_dnc WHERE number = ?')
+          .get(number) as InternalDncEntry;
+      },
+      has: isDnc,
+      listAll() {
+        return db
+          .prepare('SELECT * FROM internal_dnc ORDER BY addedAt')
+          .all() as InternalDncEntry[];
+      },
+    },
+
+    settings: {
+      get() {
+        const raw = db.prepare("SELECT value FROM settings WHERE key = 'app'").pluck().get() as
+          string | undefined;
+        if (!raw) return structuredClone(DEFAULT_SETTINGS);
+        // Merge over defaults so new settings added in later versions get sane values.
+        const merged = {
+          ...structuredClone(DEFAULT_SETTINGS),
+          ...(JSON.parse(raw) as Partial<Settings>),
+        };
+        const parsed = settingsSchema.safeParse(merged);
+        return parsed.success ? parsed.data : structuredClone(DEFAULT_SETTINGS);
+      },
+      update(patch) {
+        const next = settingsSchema.parse({ ...repos.settings.get(), ...patch });
+        db.prepare(
+          "INSERT INTO settings (key, value) VALUES ('app', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        ).run(JSON.stringify(next));
+        return next;
+      },
+    },
+
+    meta: {
+      get(key: MetaKey) {
+        return (
+          (db.prepare('SELECT value FROM meta WHERE key = ?').pluck().get(key) as string | null) ??
+          null
+        );
+      },
+      set(key: MetaKey, value) {
+        db.prepare(
+          'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        ).run(key, value);
+      },
+    },
+
+    transaction(fn) {
+      return db.transaction(fn)();
+    },
+
+    wipeAll() {
+      for (const t of [
+        'activities',
+        'tasks',
+        'deals',
+        'skip_ledger',
+        'phones',
+        'emails',
+        'contacts',
+        'internal_dnc',
+        'settings',
+      ]) {
+        db.prepare(`DELETE FROM ${t}`).run();
+      }
+    },
+  };
+
+  return repos;
+}

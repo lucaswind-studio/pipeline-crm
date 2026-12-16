@@ -1,0 +1,8 @@
+node_modules/
+dist/
+# Homeowners' personal data. Never commit.
+data/
+*.db
+*.db-wal
+*.db-shm
+.env
