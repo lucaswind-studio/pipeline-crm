@@ -1,5 +1,6 @@
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { openDb } from './db/connection.ts';
 import { createSqliteRepositories } from './repos/sqlite.ts';
@@ -15,7 +16,27 @@ const port = Number(process.env.PIPELINE_PORT ?? DEFAULT_PORT);
 
 const db = openDb(dbPath);
 const repos = createSqliteRepositories(db);
-const app = buildApp({ db, repos, dbPath, backupDir, staticDir: path.join(root, 'dist') });
+function gitCommit(): string | null {
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: root,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+      .toString()
+      .trim();
+  } catch {
+    return null;
+  }
+}
+
+const app = buildApp({
+  db,
+  repos,
+  dbPath,
+  backupDir,
+  staticDir: path.join(root, 'dist'),
+  build: gitCommit(),
+});
 
 async function backupTick(): Promise<void> {
   try {
@@ -28,15 +49,44 @@ async function backupTick(): Promise<void> {
 
 const url = `http://${HOST}:${port}`;
 
+/** Chrome or Edge, if installed: they can open Pipeline in its own window, like an app. */
+function appBrowser(): string | null {
+  const candidates =
+    process.platform === 'win32'
+      ? [
+          `${process.env.PROGRAMFILES}\\Google\\Chrome\\Application\\chrome.exe`,
+          `${process.env['PROGRAMFILES(X86)']}\\Google\\Chrome\\Application\\chrome.exe`,
+          `${process.env.LOCALAPPDATA}\\Google\\Chrome\\Application\\chrome.exe`,
+          `${process.env['PROGRAMFILES(X86)']}\\Microsoft\\Edge\\Application\\msedge.exe`,
+          `${process.env.PROGRAMFILES}\\Microsoft\\Edge\\Application\\msedge.exe`,
+        ]
+      : process.platform === 'darwin'
+        ? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome']
+        : [];
+  return candidates.find((p) => !p.includes('undefined') && fs.existsSync(p)) ?? null;
+}
+
 function openBrowser(): void {
   if (process.env.PIPELINE_OPEN_BROWSER !== '1') return;
+  const app = appBrowser();
+  if (app) {
+    launch(app, [`--app=${url}`]);
+    return;
+  }
   const [cmd, args] =
     process.platform === 'win32'
       ? ['cmd', ['/c', 'start', '', url]]
       : process.platform === 'darwin'
         ? ['open', [url]]
         : ['xdg-open', [url]];
-  spawn(cmd, args, { stdio: 'ignore', detached: true }).unref();
+  launch(cmd, args);
+}
+
+/** Opening a window must never take the server down: report and carry on. */
+function launch(cmd: string, args: string[]): void {
+  const child = spawn(cmd, args, { stdio: 'ignore', detached: true });
+  child.on('error', () => console.log(`Couldn't open a browser. Go to ${url} yourself.`));
+  child.unref();
 }
 
 try {

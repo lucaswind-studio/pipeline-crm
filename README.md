@@ -23,9 +23,24 @@ and opens <http://127.0.0.1:5317> in your browser. Keep the window that opens; c
 
 The server listens on `127.0.0.1` only, so nothing else on your network can reach it.
 
+### Desktop shortcut (Windows)
+
+Double-click **`Create desktop shortcut.bat`** once. It puts a **Pipeline** icon on your Desktop and in the Start menu
+(right-click it there to pin it to Start or the taskbar). Clicking it:
+
+1. gets the latest version from GitHub if you're online (skipped quietly when offline),
+2. installs and rebuilds only if something changed,
+3. starts Pipeline in a minimized window and opens the app in its own Chrome window, without tabs or an address bar
+   (Edge if Chrome isn't installed, otherwise your default browser).
+
+If Pipeline is already running, the icon just opens the app window again. If the running copy is on older code, it's
+closed and the new version starts; an old `start.bat` window may then show "could not start" and can be closed. Your
+data is always current: it lives in `data/pipeline.db`, which updates never touch.
+
 ### Updating
 
-Close the Pipeline window, run `git pull` in the folder, then start the app as usual. The launch script reinstalls and
+The desktop shortcut updates by itself. Without it: close the Pipeline window, run `git pull` in the folder, then
+start the app as usual. The launch script reinstalls and
 rebuilds only if something changed. Your data in `data/` is never touched by an update.
 
 ### Demo data

@@ -29,6 +29,8 @@ export interface AppDeps {
   /** Built front end to serve; omitted in dev (Vite serves it) and tests. */
   staticDir?: string;
   clock?: () => Date;
+  /** Code version (git commit) of this server, so the launcher can spot an outdated one. */
+  build?: string | null;
 }
 
 export function buildApp(deps: AppDeps): FastifyInstance {
@@ -42,7 +44,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     void reply.status(status).send({ error: err.message });
   });
 
-  app.get('/api/health', () => ({ ok: true }));
+  app.get('/api/health', () => ({ ok: true, app: 'pipeline', build: deps.build ?? null }));
 
   app.get('/api/status', (): AppStatus => ({
     lastBackupAt: repos.meta.get('lastBackupAt'),
