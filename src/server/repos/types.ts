@@ -51,6 +51,8 @@ export interface TasksRepo {
 
 export interface DealsRepo {
   add(d: Deal): Deal;
+  get(id: string): Deal | null;
+  update(id: string, patch: Partial<Omit<Deal, 'id' | 'createdAt'>>): Deal | null;
   listAll(): Deal[];
   listForContact(contactId: string): Deal[];
 }

@@ -13,6 +13,7 @@ import { dateTime, money, shortDate } from '../format.ts';
 import { SECTIONS, type FieldDef } from './contactFields.ts';
 import { EligibilityBanner, PrepChecklist } from '../components/PrepChecklist.tsx';
 import { TaskForm } from '../components/TaskForm.tsx';
+import { DealForm, dealMath } from '../components/DealForm.tsx';
 import { TaskList } from '../components/TaskList.tsx';
 import { localDateOf } from '../../shared/time.ts';
 
@@ -321,20 +322,39 @@ export function ContactDetailScreen() {
               onSaved={() => void load()}
             />
           </Card>
-          <Card title="Deals">
-            {detail.deals.length === 0 ? (
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                No deals. Deal tracking arrives in phase 7.
-              </p>
-            ) : (
-              <ul className="space-y-2 text-sm">
+          <Card
+            title="Deals"
+            action={
+              <Link
+                to="/deals"
+                className="text-sm font-medium text-accent-700 underline dark:text-accent-500"
+              >
+                All deals
+              </Link>
+            }
+          >
+            {detail.deals.length > 0 && (
+              <ul className="mb-4 space-y-2 text-sm">
                 {detail.deals.map((d) => (
                   <li key={d.id}>
-                    {d.side === 'buyer' ? 'Buyer side' : 'Listing side'} · {money(d.salePrice)} ·{' '}
-                    {d.status.replace('_', ' ')}
+                    <span className="font-medium">
+                      {d.side === 'buyer' ? 'Buyer side' : 'Listing side'} ·{' '}
+                      {d.status === 'fell_through' ? 'fell through' : d.status}
+                    </span>
+                    <span className="block text-gray-600 tabular-nums dark:text-gray-400">
+                      {dealMath(d)}
+                    </span>
                   </li>
                 ))}
               </ul>
+            )}
+            {settings && (
+              <DealForm
+                settings={settings}
+                today={localDateOf(new Date(), tz)}
+                contact={{ id: c.id, name: displayName(c) }}
+                onSaved={() => void load()}
+              />
             )}
           </Card>
         </div>

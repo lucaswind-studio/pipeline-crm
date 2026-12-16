@@ -15,6 +15,7 @@ import { createComplianceService } from './services/compliance.ts';
 import { createCallingService } from './services/calling.ts';
 import { createTaskService } from './services/tasks.ts';
 import { createCalendarService } from './services/calendar.ts';
+import { createDealService } from './services/deals.ts';
 import { registerContactRoutes } from './routes/contacts.ts';
 import { commitImport, previewImport, type ImportRequest } from './services/importer.ts';
 import { templateCsv } from '../shared/csvImport.ts';
@@ -118,6 +119,14 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     void reply.status(204);
     return null;
   });
+
+  const deals = createDealService(repos, clock);
+  app.get('/api/deals', () => deals.list());
+  app.post('/api/deals', (req, reply) => {
+    void reply.status(201);
+    return deals.create(req.body);
+  });
+  app.patch('/api/deals/:id', (req) => deals.update((req.params as IdParams).id, req.body));
 
   const calendar = createCalendarService(repos, clock);
   const daysParam = (q: unknown) => {

@@ -11,6 +11,7 @@ import { DashboardScreen } from './screens/Dashboard.tsx';
 import { SettingsScreen } from './screens/Settings.tsx';
 import { CallQueueScreen } from './screens/CallQueue.tsx';
 import { TasksScreen } from './screens/Tasks.tsx';
+import { DealsScreen } from './screens/Deals.tsx';
 import { Placeholder } from './screens/Placeholder.tsx';
 
 const NAV = [
@@ -120,7 +121,7 @@ function Shell() {
           <Route path="/contacts" element={<ContactsScreen />} />
           <Route path="/contacts/:id" element={<ContactDetailScreen />} />
           <Route path="/tasks" element={<TasksScreen />} />
-          <Route path="/deals" element={<Placeholder title="Deals & Income" phase={7} />} />
+          <Route path="/deals" element={<DealsScreen />} />
           <Route path="/settings" element={<SettingsScreen />} />
           <Route path="*" element={<Placeholder title="Not found" />} />
         </Routes>

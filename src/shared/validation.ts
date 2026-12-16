@@ -223,3 +223,25 @@ export const taskPatchSchema = z.preprocess(
     })
     .strict(),
 );
+
+const dealPct = z.number().min(0).max(100);
+const dealFields = {
+  contactId: z.string().nullable().optional(),
+  side: z.enum(['listing', 'buyer']),
+  salePrice: z.number().positive('Enter the sale price').max(100_000_000),
+  commissionPct: dealPct.optional(),
+  splitPct: dealPct.optional(),
+  status: z.enum(['pending', 'closed', 'fell_through']).optional(),
+  closedDate: localDate.nullable().optional(),
+};
+export const dealCreateSchema = z.preprocess(blankToNull, z.object(dealFields).strict());
+export const dealPatchSchema = z.preprocess(
+  blankToNull,
+  z
+    .object({
+      ...dealFields,
+      side: dealFields.side.optional(),
+      salePrice: dealFields.salePrice.optional(),
+    })
+    .strict(),
+);

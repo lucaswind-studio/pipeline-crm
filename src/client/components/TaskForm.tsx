@@ -125,7 +125,7 @@ export function TaskForm({
   );
 }
 
-function ContactPicker({
+export function ContactPicker({
   value,
   onChange,
 }: {

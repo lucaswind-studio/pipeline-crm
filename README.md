@@ -4,7 +4,7 @@ A personal residential real estate CRM and daily call tool. It runs only on this
 no login, no cloud, no analytics. All data lives in `data/pipeline.db`.
 
 > Status: phase 6 of 9 (contacts, quick add, deep links, CSV intake with merging, compliance gate, call queue,
-> Skip Genie ledger, tasks, calendar export). Press **N**
+> Skip Genie ledger, tasks, calendar export, deals and income). Press **N**
 > anywhere to quick-add a contact.
 
 ## First-time setup
@@ -129,6 +129,17 @@ yourself.
    apply filter to matching conversations** if you like, then **Create filter**.
 
 The app can't create Gmail filters for you; these steps are manual.
+
+## Deals & Income
+
+Add a deal when a contract is signed. Take-home is always **sale price × commission % × your split %**, and every deal
+shows that math (for example `$375,000 × 2.5% × 50% = $4,687.50`). Commission and split start from your Settings
+defaults and can be changed per deal.
+
+Only **closed** deals count as income, by their closed date. Pending deals are shown muted and never counted; deals that
+fell through are ignored. The summary shows this calendar year's closed take-home against your yearly goal, this
+quarter's against its target, and the pending total. Marking a deal closed adds a Closing entry to the contact's
+timeline, and a buyer contact moves to the Closed stage. A closed date can't be in the future.
 
 ## Backups
 

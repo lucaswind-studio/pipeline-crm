@@ -35,6 +35,20 @@ import type { SkipStatus } from '../shared/skip.ts';
 import type { TaskRow } from '../server/services/tasks.ts';
 import type { CalendarStatus } from '../server/services/calendar.ts';
 import type { CalendarItem, CalendarRange } from '../shared/ics.ts';
+import type { DealRow } from '../server/services/deals.ts';
+import type { IncomeSummary } from '../shared/income.ts';
+
+export type { DealRow, IncomeSummary };
+
+export interface DealInput {
+  contactId?: string | null;
+  side?: 'listing' | 'buyer';
+  salePrice?: number;
+  commissionPct?: number;
+  splitPct?: number;
+  status?: 'pending' | 'closed' | 'fell_through';
+  closedDate?: string | null;
+}
 
 export type { TaskRow, CalendarStatus, CalendarItem };
 
@@ -173,6 +187,15 @@ export const api = {
     ),
   reopenTask: (id: string) => request<Task>('POST', `/api/tasks/${encodeURIComponent(id)}/reopen`),
   deleteTask: (id: string) => request<null>('DELETE', `/api/tasks/${encodeURIComponent(id)}`),
+  deals: () => request<{ deals: DealRow[]; summary: IncomeSummary }>('GET', '/api/deals'),
+  createDeal: (body: DealInput) =>
+    request<{ deal: DealRow; celebrate: boolean }>('POST', '/api/deals', body),
+  updateDeal: (id: string, body: DealInput) =>
+    request<{ deal: DealRow; celebrate: boolean }>(
+      'PATCH',
+      `/api/deals/${encodeURIComponent(id)}`,
+      body,
+    ),
   calendarStatus: () => request<CalendarStatus>('GET', '/api/calendar/status'),
   calendarPreview: (days: number) =>
     request<{ items: CalendarItem[]; range: CalendarRange }>(

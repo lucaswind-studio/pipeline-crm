@@ -478,6 +478,20 @@ export function createSqliteRepositories(
       listAll() {
         return db.prepare('SELECT * FROM deals ORDER BY createdAt').all() as Deal[];
       },
+      get(id) {
+        return (db.prepare('SELECT * FROM deals WHERE id = ?').get(id) as Deal | undefined) ?? null;
+      },
+      update(id, patch) {
+        const cur = repos.deals.get(id);
+        if (!cur) return null;
+        const next: Deal = { ...cur, ...patch };
+        db.prepare(
+          `UPDATE deals SET contactId = @contactId, side = @side, salePrice = @salePrice,
+             commissionPct = @commissionPct, splitPct = @splitPct, status = @status, closedDate = @closedDate
+           WHERE id = @id`,
+        ).run(next);
+        return next;
+      },
       listForContact(contactId) {
         return db
           .prepare('SELECT * FROM deals WHERE contactId = ? ORDER BY createdAt')
