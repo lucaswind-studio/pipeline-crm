@@ -1,5 +1,5 @@
 import type { Repositories } from '../repos/types.ts';
-import type { Activity, Contact, ContactType } from '../../shared/types.ts';
+import type { Activity, ActivityKind, Contact, ContactType, Stage } from '../../shared/types.ts';
 import { DEFAULT_STAGE, type ContactInput, type ContactPatch } from '../../shared/contact.ts';
 import { addressKey } from '../../shared/address.ts';
 import { normalizePhone } from '../../shared/phone.ts';
@@ -133,6 +133,12 @@ export function createContactService(repos: Repositories, clock: () => Date) {
           }
           if (input.kind === 'letter_sent') patch.letterSentAt = ts;
           if (input.kind === 'email_sent') patch.emailSentAt = ts;
+          const next = stageAfter(c, input.kind);
+          if (next) patch.stage = next;
+          if (input.kind === 'agreement_signed' && !c.agreementSigned) {
+            patch.agreementSigned = true;
+            patch.agreementSignedAt = ts;
+          }
           if (Object.keys(patch).length) repos.contacts.update(c.id, patch);
         }
         return repos.activities.add({
@@ -148,3 +154,28 @@ export function createContactService(repos: Repositories, clock: () => Date) {
 }
 
 export type ContactService = ReturnType<typeof createContactService>;
+
+/**
+ * Stage a milestone moves the contact to. Never moves backwards from a later win
+ * (Agreement Signed, Under Contract, Closed) and never touches Do Not Contact.
+ */
+function stageAfter(c: Contact, kind: ActivityKind): Stage | null {
+  if (c.stage === 'Do Not Contact') return null;
+  if (c.type === 'expired') {
+    if (
+      kind === 'appointment_set' &&
+      !['Listing Appointment Held', 'Agreement Signed'].includes(c.stage)
+    )
+      return 'Listing Appointment Set';
+    if (kind === 'listing_appointment_held' && c.stage !== 'Agreement Signed')
+      return 'Listing Appointment Held';
+    if (kind === 'agreement_signed') return 'Agreement Signed';
+  }
+  if (c.type === 'buyer') {
+    const won = ['Agreement Signed', 'Under Contract', 'Closed'];
+    if (kind === 'appointment_set' && !won.includes(c.stage) && c.stage !== 'Showing')
+      return 'Showing';
+    if (kind === 'agreement_signed' && !won.includes(c.stage)) return 'Agreement Signed';
+  }
+  return null;
+}

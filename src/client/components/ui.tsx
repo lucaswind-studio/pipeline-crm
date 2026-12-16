@@ -124,3 +124,34 @@ export function Banner({
     </div>
   );
 }
+
+export function ProgressBar({
+  value,
+  max,
+  label,
+  tone = 'accent',
+}: {
+  value: number;
+  max: number;
+  label: string;
+  tone?: 'accent' | 'muted' | 'warn';
+}) {
+  const pct = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
+  const fill = {
+    accent: 'bg-accent-600',
+    muted: 'bg-gray-300 dark:bg-gray-600',
+    warn: 'bg-amber-500',
+  }[tone];
+  return (
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={max}
+      aria-valuenow={value}
+      className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800"
+    >
+      <div className={`h-full ${fill}`} style={{ width: `${pct}%` }} />
+    </div>
+  );
+}

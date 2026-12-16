@@ -4,7 +4,7 @@ A personal residential real estate CRM and daily call tool. It runs only on this
 no login, no cloud, no analytics. All data lives in `data/pipeline.db`.
 
 > Status: phase 6 of 9 (contacts, quick add, deep links, CSV intake with merging, compliance gate, call queue,
-> Skip Genie ledger, tasks, calendar export, deals and income). Press **N**
+> Skip Genie ledger, tasks, calendar export, deals and income, dashboard). Press **N**
 > anywhere to quick-add a contact.
 
 ## First-time setup
@@ -140,6 +140,23 @@ Only **closed** deals count as income, by their closed date. Pending deals are s
 fell through are ignored. The summary shows this calendar year's closed take-home against your yearly goal, this
 quarter's against its target, and the pending total. Marking a deal closed adds a Closing entry to the contact's
 timeline, and a buyer contact moves to the Closed stage. A closed date can't be in the future.
+
+## Dashboard
+
+- **Streak:** consecutive weekdays with at least your daily dial minimum (10 by default). Weekends neither count nor
+  break it, and holidays count as normal weekdays. Today never breaks the streak while it's in progress.
+- **Income:** this calendar year's closed take-home against your yearly goal, this quarter's against its target, and
+  pending deals shown in gray, not counted.
+- **This week (Monday to Sunday):** live conversations, listing appointments held, open houses and sphere calls
+  against your weekly targets, plus dials, appointments set, agreements signed and closings. A live conversation is a
+  dial with a live outcome (anything but no answer, voicemail or wrong number) or a conversation you logged. Use
+  **+ Log open house** on the dashboard; log appointments held and agreements signed on the contact's screen.
+- **Last 4 weeks funnel:** dials → conversations → appointments set → agreements → closings, with each step's rate
+  against the one above. The lowest rate is marked "Weakest step". No outside benchmarks.
+- **Closings** are counted from deals that are closed now, by closed date, not from the Closing entries in the
+  activity log. A deal moved back to pending drops out of every count; its Closing entry stays in the timeline as
+  history.
+- Banners appear for a missing recent backup and for a calendar export that is older than 3 days or out of date.
 
 ## Backups
 

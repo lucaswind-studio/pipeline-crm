@@ -39,6 +39,8 @@ import type { DealRow } from '../server/services/deals.ts';
 import type { IncomeSummary } from '../shared/income.ts';
 
 export type { DealRow, IncomeSummary };
+import type { Dashboard } from '../server/services/dashboard.ts';
+export type { Dashboard };
 
 export interface DealInput {
   contactId?: string | null;
@@ -187,6 +189,7 @@ export const api = {
     ),
   reopenTask: (id: string) => request<Task>('POST', `/api/tasks/${encodeURIComponent(id)}/reopen`),
   deleteTask: (id: string) => request<null>('DELETE', `/api/tasks/${encodeURIComponent(id)}`),
+  dashboard: () => request<Dashboard>('GET', '/api/dashboard'),
   deals: () => request<{ deals: DealRow[]; summary: IncomeSummary }>('GET', '/api/deals'),
   createDeal: (body: DealInput) =>
     request<{ deal: DealRow; celebrate: boolean }>('POST', '/api/deals', body),

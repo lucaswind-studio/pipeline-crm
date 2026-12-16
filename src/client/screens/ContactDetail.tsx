@@ -13,6 +13,7 @@ import { dateTime, money, shortDate } from '../format.ts';
 import { SECTIONS, type FieldDef } from './contactFields.ts';
 import { EligibilityBanner, PrepChecklist } from '../components/PrepChecklist.tsx';
 import { TaskForm } from '../components/TaskForm.tsx';
+import { Toast } from '../components/Toast.tsx';
 import { DealForm, dealMath } from '../components/DealForm.tsx';
 import { TaskList } from '../components/TaskList.tsx';
 import { localDateOf } from '../../shared/time.ts';
@@ -782,8 +783,17 @@ const LOGGABLE: ActivityKind[] = [
   'email_sent',
   'letter_sent',
   'conversation',
+  'appointment_set',
+  'listing_appointment_held',
+  'agreement_signed',
   'open_house',
 ];
+
+/** Milestones that get the brief celebration. Closings celebrate from Deals. */
+const CELEBRATE: Partial<Record<ActivityKind, string>> = {
+  appointment_set: 'Appointment set. Nice work.',
+  agreement_signed: 'Agreement signed. Nice work.',
+};
 
 function Timeline({
   contactId,
@@ -800,6 +810,8 @@ function Timeline({
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const clearToast = useCallback(() => setToast(null), []);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -809,6 +821,7 @@ function Timeline({
       await api.logActivity({ contactId, kind, notes: notes.trim() || null });
       setNotes('');
       setError(null);
+      setToast(CELEBRATE[kind] ?? null);
       await onLogged();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not log.');
@@ -819,6 +832,7 @@ function Timeline({
 
   return (
     <Card title="Activity">
+      <Toast text={toast} onDone={clearToast} />
       <form onSubmit={(e) => void submit(e)} className="mb-5 flex flex-wrap gap-2">
         <select
           aria-label="Activity type"

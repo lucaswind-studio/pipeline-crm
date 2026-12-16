@@ -30,6 +30,8 @@ export interface ContactsRepo {
   count(opts?: { includeArchived?: boolean }): number;
   deleteDemo(): number;
   hasDemo(): boolean;
+  /** contactId -> type, for stats. */
+  typeMap(): Map<string, Contact['type']>;
 }
 
 export interface ActivitiesRepo {
@@ -38,6 +40,10 @@ export interface ActivitiesRepo {
   listForContact(contactId: string): Activity[];
   /** Most recent dial per contact. */
   lastDials(): Map<string, Pick<Activity, 'outcome' | 'timestamp'>>;
+  /** Activities with from <= timestamp < to (ISO instants). */
+  listBetween(from: string, to: string): Activity[];
+  /** Timestamps of every dial, oldest first (for the streak). */
+  dialTimestamps(): string[];
 }
 
 export interface TasksRepo {

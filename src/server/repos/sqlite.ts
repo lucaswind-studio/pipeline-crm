@@ -395,6 +395,13 @@ export function createSqliteRepositories(
           return db.prepare('DELETE FROM contacts WHERE isDemo = 1').run().changes;
         })();
       },
+      typeMap() {
+        const rows = db.prepare('SELECT id, type FROM contacts').all() as {
+          id: string;
+          type: Contact['type'];
+        }[];
+        return new Map(rows.map((r) => [r.id, r.type]));
+      },
       hasDemo() {
         return db.prepare('SELECT 1 FROM contacts WHERE isDemo = 1 LIMIT 1').get() !== undefined;
       },
@@ -415,6 +422,19 @@ export function createSqliteRepositories(
         return db
           .prepare('SELECT * FROM activities WHERE contactId = ? ORDER BY timestamp DESC')
           .all(contactId) as Activity[];
+      },
+      listBetween(from, to) {
+        return db
+          .prepare(
+            'SELECT * FROM activities WHERE timestamp >= ? AND timestamp < ? ORDER BY timestamp',
+          )
+          .all(from, to) as Activity[];
+      },
+      dialTimestamps() {
+        return db
+          .prepare("SELECT timestamp FROM activities WHERE kind = 'dial' ORDER BY timestamp")
+          .pluck()
+          .all() as string[];
       },
       lastDials() {
         // SQLite returns the row holding MAX() for bare columns in an aggregate query.
