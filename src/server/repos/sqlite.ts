@@ -276,6 +276,7 @@ export function createSqliteRepositories(
             "c.skipOwnerName LIKE @like ESCAPE '\\'",
             "c.mlsNumber LIKE @like ESCAPE '\\'",
             "c.city LIKE @like ESCAPE '\\'",
+            "c.batchId LIKE @like ESCAPE '\\'",
             "EXISTS (SELECT 1 FROM emails e WHERE e.contactId = c.id AND e.address LIKE @like ESCAPE '\\')",
           ];
           if (digits.length >= 3) {
@@ -333,13 +334,21 @@ export function createSqliteRepositories(
           }
         };
         if (probe.addressKey) {
-          add(
-            db
-              .prepare('SELECT id FROM contacts WHERE addressKey = ?')
-              .pluck()
-              .all(probe.addressKey) as string[],
-            'address',
-          );
+          // Same street + same ZIP, or same street where either side has no ZIP.
+          const [street = '', zip] = probe.addressKey.split('|');
+          const ids = zip
+            ? db
+                .prepare('SELECT id FROM contacts WHERE addressKey = ? OR addressKey = ?')
+                .pluck()
+                .all(probe.addressKey, street)
+            : db
+                // Range scan on the index: every key that starts with "street|".
+                .prepare(
+                  'SELECT id FROM contacts WHERE addressKey = ? OR (addressKey > ? AND addressKey < ?)',
+                )
+                .pluck()
+                .all(street, `${street}|`, `${street}}`);
+          add(ids as string[], 'address');
         }
         for (const n of probe.phones ?? []) {
           add(

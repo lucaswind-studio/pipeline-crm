@@ -3,7 +3,7 @@
 A personal residential real estate CRM and daily call tool. It runs only on this computer:
 no login, no cloud, no analytics. All data lives in `data/pipeline.db`.
 
-> Status: phase 2 of 9 (contacts, activity log, quick add, deep links). Press **N** anywhere to quick-add a contact.
+> Status: phase 3 of 9 (contacts, quick add, deep links, CSV intake). Press **N** anywhere to quick-add a contact.
 
 ## First-time setup
 
@@ -24,6 +24,22 @@ The server listens on `127.0.0.1` only, so nothing else on your network can reac
 
 Run `git pull` in the folder, then start the app as usual. The launch script reinstalls and rebuilds only if
 something changed.
+
+## Importing a batch (Intake)
+
+Intake takes a CSV file in one of three layouts. It detects which one you dropped in:
+
+- **Pipeline batch:** the template from Intake → _Download the Pipeline batch template_. Every column is optional
+  except an address or a name. Give Claude this header row when you ask it to build a batch from your research.
+- **Call list sheet:** your existing sheet (Address, Owner (skip trace), Phone 1, Phone 2, Email, Match, List price,
+  DOM, Owner of record (county), More phones, More emails, Notes). Save it as CSV first. _More phones_ and
+  _More emails_ cells are split on `;`. An address like `12 Palm Ln, Largo FL 33770` is split into street, city and ZIP.
+- **Anything else:** pick _Custom columns_ and match each Pipeline field to a column in your file.
+
+Before anything is saved you see the first 20 rows, every skipped row, and counts of new, duplicate and error rows.
+Duplicates (same street address, phone or email as an existing contact or an earlier row) are skipped. Rows with an
+`offLimitsReason` import as off-limits. Imported contacts never carry an MLS check date: each one must be verified on
+the day you call. Numbers on your internal do-not-call list stay blocked after any re-import.
 
 ## Backups
 

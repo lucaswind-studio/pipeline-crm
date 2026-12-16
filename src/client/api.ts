@@ -24,6 +24,17 @@ export interface ContactFilters {
   archived?: boolean;
 }
 
+import type { ImportPreview, ImportRequest } from '../server/services/importer.ts';
+
+export type { ImportPreview, ImportRequest };
+
+export interface ImportResult {
+  batchId: string;
+  imported: number;
+  skippedDuplicates: number;
+  errors: number;
+}
+
 export class ApiError extends Error {}
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
@@ -74,6 +85,8 @@ export const api = {
       '/api/contacts/quick',
       body,
     ),
+  intakePreview: (req: ImportRequest) => request<ImportPreview>('POST', '/api/intake/preview', req),
+  intakeCommit: (req: ImportRequest) => request<ImportResult>('POST', '/api/intake/commit', req),
   logActivity: (body: {
     contactId: string | null;
     kind: string;

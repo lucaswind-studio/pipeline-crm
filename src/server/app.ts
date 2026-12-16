@@ -12,6 +12,8 @@ import { loadDemoData } from './services/seed.ts';
 import { localDateOf } from '../shared/time.ts';
 import { createContactService } from './services/contacts.ts';
 import { registerContactRoutes } from './routes/contacts.ts';
+import { commitImport, previewImport, type ImportRequest } from './services/importer.ts';
+import { templateCsv } from '../shared/csvImport.ts';
 
 export interface AppDeps {
   db: Db;
@@ -78,6 +80,17 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   });
 
   registerContactRoutes(app, repos, createContactService(repos, clock));
+
+  app.post('/api/intake/preview', (req) =>
+    previewImport(repos, req.body as ImportRequest, clock()),
+  );
+  app.post('/api/intake/commit', (req) => commitImport(repos, req.body as ImportRequest, clock()));
+  app.get('/api/intake/template.csv', (_req, reply) => {
+    void reply
+      .header('Content-Type', 'text/csv; charset=utf-8')
+      .header('Content-Disposition', 'attachment; filename="pipeline-batch-template.csv"');
+    return templateCsv();
+  });
 
   app.post('/api/demo/load', () => loadDemoData(repos, clock()));
   app.delete('/api/demo', () => ({ removed: repos.contacts.deleteDemo() }));
