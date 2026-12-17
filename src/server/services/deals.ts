@@ -40,7 +40,7 @@ export function createDealService(repos: Repositories, clock: () => Date) {
     }
   };
 
-  /** Side effects of a deal becoming closed: timeline entry, and a buyer moves to Closed. */
+  /** Side effects of a deal becoming closed: timeline entry; a buyer moves to Closed, a listing to Sold. */
   const onClosed = (d: Deal) => {
     const c = contactOf(d.contactId);
     repos.activities.add({
@@ -52,6 +52,9 @@ export function createDealService(repos: Repositories, clock: () => Date) {
     });
     if (c && c.type === 'buyer' && c.stage !== 'Closed') {
       repos.contacts.update(c.id, { stage: 'Closed' });
+    }
+    if (c && c.type === 'expired' && d.side === 'listing' && c.stage !== 'Sold') {
+      repos.contacts.update(c.id, { stage: 'Sold' });
     }
   };
 

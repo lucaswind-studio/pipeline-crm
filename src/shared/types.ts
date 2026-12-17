@@ -23,6 +23,8 @@ export const EXPIRED_STAGES = [
   'Listing Appointment Set',
   'Listing Appointment Held',
   'Agreement Signed',
+  'On Market',
+  'Sold',
   'Long-Term Follow-Up',
   'Dead',
   'Do Not Contact',

@@ -20,7 +20,7 @@ export interface CalendarItem {
 
 /** Stages where the next follow-up is only the next dial attempt; the call queue covers those. */
 const CADENCE_STAGES = new Set(['New', 'Prep', 'Attempting']);
-const CLOSED_STAGES = new Set(['Dead', 'Do Not Contact', 'Closed', 'Lost']);
+const CLOSED_STAGES = new Set(['Dead', 'Do Not Contact', 'Closed', 'Lost', 'Sold']);
 
 /** Name only, never the property address: these events are stored in Google's cloud. */
 function calendarName(c: Pick<Contact, 'firstName' | 'lastName' | 'ownerOfRecord'>): string {

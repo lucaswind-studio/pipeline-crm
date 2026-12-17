@@ -157,19 +157,21 @@ export type ContactService = ReturnType<typeof createContactService>;
 
 /**
  * Stage a milestone moves the contact to. Never moves backwards from a later win
- * (Agreement Signed, Under Contract, Closed) and never touches Do Not Contact.
+ * (Agreement Signed, On Market, Sold, Under Contract, Closed) and never touches Do Not Contact.
  */
 function stageAfter(c: Contact, kind: ActivityKind): Stage | null {
   if (c.stage === 'Do Not Contact') return null;
   if (c.type === 'expired') {
+    const live = ['On Market', 'Sold'].includes(c.stage);
     if (
       kind === 'appointment_set' &&
+      !live &&
       !['Listing Appointment Held', 'Agreement Signed'].includes(c.stage)
     )
       return 'Listing Appointment Set';
-    if (kind === 'listing_appointment_held' && c.stage !== 'Agreement Signed')
+    if (kind === 'listing_appointment_held' && !live && c.stage !== 'Agreement Signed')
       return 'Listing Appointment Held';
-    if (kind === 'agreement_signed') return 'Agreement Signed';
+    if (kind === 'agreement_signed' && !live) return 'Agreement Signed';
   }
   if (c.type === 'buyer') {
     const won = ['Agreement Signed', 'Under Contract', 'Closed'];

@@ -111,6 +111,26 @@ the outcome:
 Keys are ignored while you type a note. **Skip for now** moves on without logging. Contacts you've handled stay out of
 view until you reload the page.
 
+## Pipeline board
+
+**Pipeline board** shows every expired listing you've called on five lines: **Contacted → Conversation →
+Appointment → On Market → Sold**. Drag a card to another line, or use the menu on the card (works with the keyboard
+too). Click the address to open the contact.
+
+| Line         | Stages on it                                                                             |
+| ------------ | ---------------------------------------------------------------------------------------- |
+| Contacted    | Attempting, Long-Term Follow-Up (tagged "Long-term")                                     |
+| Conversation | In Conversation                                                                          |
+| Appointment  | Listing Appointment Set, Listing Appointment Held, Agreement Signed (tagged on the card) |
+| On Market    | On Market                                                                                |
+| Sold         | Sold                                                                                     |
+
+Cards also move on their own: logging a call outcome or an appointment moves them forward, and closing a listing-side
+deal tied to the contact moves it to Sold. A call logged with someone already signed, on the market or sold never
+moves the card back. New and Prep contacts (not called yet), Dead, Do Not Contact, buyers and sphere contacts aren't on
+the board; the count under it says how many. Moving a card only changes the stage; it doesn't log an activity, so it
+doesn't change the dashboard counts.
+
 ## Skip Genie credits
 
 Settings shows credits used this billing cycle, the cycle dates (restarting on your renewal day each month), a

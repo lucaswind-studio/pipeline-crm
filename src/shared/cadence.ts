@@ -116,8 +116,11 @@ export function applyOutcome(
   ];
   const blockNumbers: string[] = [];
   let celebrate = false;
+  // A call with someone whose listing is signed, live or sold never drags the contact back down.
+  const pastAppointment = ['Agreement Signed', 'On Market', 'Sold'].includes(c.stage);
   const stage = (expired: Stage, buyer?: Stage, sphere?: Stage) => {
     const next = c.type === 'expired' ? expired : c.type === 'buyer' ? buyer : sphere;
+    if (c.type === 'expired' && pastAppointment && expired !== 'Long-Term Follow-Up') return;
     if (next && next !== c.stage) patch.stage = next;
   };
   const hadConversation = c.stage === 'In Conversation' || LIVE_OUTCOMES.includes(outcome);

@@ -12,11 +12,13 @@ import { SettingsScreen } from './screens/Settings.tsx';
 import { CallQueueScreen } from './screens/CallQueue.tsx';
 import { TasksScreen } from './screens/Tasks.tsx';
 import { DealsScreen } from './screens/Deals.tsx';
+import { BoardScreen } from './screens/Board.tsx';
 import { Placeholder } from './screens/Placeholder.tsx';
 
 const NAV = [
   { to: '/', label: 'Dashboard', end: true },
   { to: '/queue', label: 'Call Queue' },
+  { to: '/board', label: 'Pipeline board' },
   { to: '/verify', label: 'Verify today' },
   { to: '/intake', label: 'Intake' },
   { to: '/contacts', label: 'Contacts' },
@@ -116,6 +118,7 @@ function Shell() {
         <Routes>
           <Route path="/" element={<DashboardScreen />} />
           <Route path="/queue" element={<CallQueueScreen />} />
+          <Route path="/board" element={<BoardScreen />} />
           <Route path="/intake" element={<IntakeScreen />} />
           <Route path="/verify" element={<VerifyTodayScreen />} />
           <Route path="/contacts" element={<ContactsScreen />} />
