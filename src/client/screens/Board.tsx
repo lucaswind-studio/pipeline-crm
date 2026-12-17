@@ -26,10 +26,25 @@ function monthDay(iso: string, timeZone: string): string {
   return f.format(new Date(iso));
 }
 
+type Outreach = 'email_sent' | 'letter_sent';
+const OUTREACH_LABEL: Record<Outreach, string> = {
+  email_sent: 'Email',
+  letter_sent: 'Letter',
+};
+const OUTREACH_BUTTON: Record<Outreach, string> = {
+  email_sent: 'Emailed',
+  letter_sent: 'Mailed',
+};
+const OUTREACH_NAME: Record<Outreach, string> = {
+  email_sent: 'Emailed',
+  letter_sent: 'Mailed letter',
+};
+
 /** Cards shown per line before "Show more"; the Contacted line can hold thousands. */
 const PAGE = 50;
 
 const LINE_TOAST: Record<BoardLine, string> = {
+  to_contact: 'Moved back to Not contacted.',
   contacted: 'Moved to Contacted.',
   conversation: 'Moved to Conversation.',
   appointment: 'Moved to Appointment.',
@@ -80,6 +95,30 @@ export function BoardScreen() {
     }
   }
 
+  /** Log an email or letter: it counts as contacting the property, so a new card moves to Contacted. */
+  async function logOutreach(id: string, kind: Outreach) {
+    try {
+      await api.logActivity({ contactId: id, kind });
+      const now = new Date().toISOString();
+      setContacts((cs) =>
+        (cs ?? []).map((x) =>
+          x.id === id
+            ? {
+                ...x,
+                stage: x.stage === 'New' || x.stage === 'Prep' ? 'Attempting' : x.stage,
+                lastContactedAt: now,
+              }
+            : x,
+        ),
+      );
+      setError(null);
+      setToast(`${OUTREACH_LABEL[kind]} logged.`);
+      bumpData();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not log that.');
+    }
+  }
+
   function onDrop(e: DragEvent, line: BoardLine) {
     e.preventDefault();
     setOver(null);
@@ -91,9 +130,10 @@ export function BoardScreen() {
     <div>
       <PageHeader title="Pipeline board" />
       <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
-        Every expired listing you've called, from first contact to sold. Drag a card to another
-        line, or use its Move menu. Cards move on their own when you log a call, an appointment, or
-        a closed listing deal.
+        Every expired listing, from not contacted yet to sold. Press Emailed or Mailed (a letter)
+        when you reach out without calling, and the card moves to Contacted. Drag a card to another
+        line, or use its Move menu. Cards also move on their own when you log a call, a
+        conversation, an appointment, or a closed listing deal.
       </p>
       {error && (
         <div className="mb-4">
@@ -104,7 +144,7 @@ export function BoardScreen() {
       {contacts && (
         <>
           <div className="-mx-5 overflow-x-auto px-5 pb-2 md:mx-0 md:px-0">
-            <div className="grid min-w-[56rem] grid-cols-5 gap-3">
+            <div className="grid min-w-[66rem] grid-cols-6 gap-3">
               {BOARD_LINES.map((line) => {
                 const cards = board.lines[line];
                 const headingId = `line-${line}`;
@@ -143,7 +183,14 @@ export function BoardScreen() {
                     )}
                     <ul className="flex flex-col gap-2">
                       {cards.slice(0, shown[line]).map((c) => (
-                        <BoardCard key={c.id} c={c} line={line} tz={tz} onMove={move} />
+                        <BoardCard
+                          key={c.id}
+                          c={c}
+                          line={line}
+                          tz={tz}
+                          onMove={move}
+                          onOutreach={logOutreach}
+                        />
                       ))}
                     </ul>
                     {cards.length > shown[line] && (
@@ -161,8 +208,8 @@ export function BoardScreen() {
             </div>
           </div>
           <p className="mt-3 text-xs text-gray-600 dark:text-gray-400">
-            Not on the board: {board.notCalledYet} not called yet, {board.closedOut} dead or do not
-            contact. Buyers and sphere contacts stay on the Contacts screen.
+            Not on the board: {board.closedOut} dead or do not contact. Buyers and sphere contacts
+            stay on the Contacts screen.
           </p>
         </>
       )}
@@ -176,12 +223,15 @@ function BoardCard({
   line,
   tz,
   onMove,
+  onOutreach,
 }: {
   c: ContactSummary;
   line: BoardLine;
   tz: string;
   onMove: (id: string, line: BoardLine) => Promise<void>;
+  onOutreach: (id: string, kind: Outreach) => Promise<void>;
 }) {
+  const [busy, setBusy] = useState(false);
   const name = `${c.firstName} ${c.lastName}`.trim() || c.ownerOfRecord || 'Unnamed';
   const title = c.propertyAddress || name;
   const tag = STAGE_TAG[c.stage];
@@ -213,6 +263,26 @@ function BoardCard({
           </span>
         )}
       </div>
+      {(line === 'to_contact' || line === 'contacted') && (
+        <div className="mt-2 grid grid-cols-2 gap-1">
+          {(Object.keys(OUTREACH_LABEL) as Outreach[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setBusy(true);
+                void onOutreach(c.id, k).finally(() => setBusy(false));
+              }}
+              aria-label={`${OUTREACH_NAME[k]}: ${title}`}
+              title={OUTREACH_NAME[k]}
+              className="min-h-9 rounded-md px-1 text-xs font-medium text-accent-700 ring-1 ring-accent-600 hover:bg-accent-50 disabled:opacity-50 dark:text-accent-500 dark:hover:bg-gray-800"
+            >
+              {OUTREACH_BUTTON[k]}
+            </button>
+          ))}
+        </div>
+      )}
       <label className="mt-2 block">
         <select
           value={line}

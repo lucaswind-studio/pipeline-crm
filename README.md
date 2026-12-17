@@ -113,23 +113,29 @@ view until you reload the page.
 
 ## Pipeline board
 
-**Pipeline board** shows every expired listing you've called on five lines: **Contacted → Conversation →
+**Pipeline board** shows every expired listing on six lines: **Not contacted → Contacted → Conversation →
 Appointment → On Market → Sold**. Drag a card to another line, or use the menu on the card (works with the keyboard
 too). Click the address to open the contact.
 
-| Line         | Stages on it                                                                             |
-| ------------ | ---------------------------------------------------------------------------------------- |
-| Contacted    | Attempting, Long-Term Follow-Up (tagged "Long-term")                                     |
-| Conversation | In Conversation                                                                          |
-| Appointment  | Listing Appointment Set, Listing Appointment Held, Agreement Signed (tagged on the card) |
-| On Market    | On Market                                                                                |
-| Sold         | Sold                                                                                     |
+Not every property gets a cold call. When you email or mail a letter instead, press **Emailed** or **Mailed** on the
+card: it logs the email or letter on the contact's timeline, sets the last-contact date, and moves a Not contacted card
+to Contacted. Logging an email, letter or text from the contact page does the same. Only dials count as call attempts,
+so an email doesn't use up the 6-try calling cadence.
 
-Cards also move on their own: logging a call outcome or an appointment moves them forward, and closing a listing-side
-deal tied to the contact moves it to Sold. A call logged with someone already signed, on the market or sold never
-moves the card back. New and Prep contacts (not called yet), Dead, Do Not Contact, buyers and sphere contacts aren't on
-the board; the count under it says how many. Moving a card only changes the stage; it doesn't log an activity, so it
-doesn't change the dashboard counts.
+| Line          | Stages on it                                                                             |
+| ------------- | ---------------------------------------------------------------------------------------- |
+| Not contacted | New, Prep                                                                                |
+| Contacted     | Attempting, Long-Term Follow-Up (tagged "Long-term")                                     |
+| Conversation  | In Conversation                                                                          |
+| Appointment   | Listing Appointment Set, Listing Appointment Held, Agreement Signed (tagged on the card) |
+| On Market     | On Market                                                                                |
+| Sold          | Sold                                                                                     |
+
+Cards also move on their own: logging a call outcome, a conversation or an appointment moves them forward, and closing
+a listing-side deal tied to the contact moves it to Sold. Logging a call, email or conversation with someone already
+signed, on the market or sold never moves the card back. Dead, Do Not Contact, buyers and sphere contacts aren't on the
+board. Moving a card by hand only changes its stage; it doesn't log an activity, so it doesn't change the dashboard
+counts.
 
 ## Skip Genie credits
 

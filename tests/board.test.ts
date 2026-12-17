@@ -44,7 +44,9 @@ describe('pipeline board lines', () => {
     expect(line('Agreement Signed')).toBe('appointment');
     expect(line('On Market')).toBe('on_market');
     expect(line('Sold')).toBe('sold');
-    for (const s of ['New', 'Prep', 'Dead', 'Do Not Contact'] as const) expect(line(s)).toBeNull();
+    expect(line('New')).toBe('to_contact');
+    expect(line('Prep')).toBe('to_contact');
+    for (const s of ['Dead', 'Do Not Contact'] as const) expect(line(s)).toBeNull();
     expect(boardLine({ type: 'buyer', stage: 'In Conversation' })).toBeNull();
   });
 
@@ -62,9 +64,9 @@ describe('pipeline board lines', () => {
     expect(b.lines.contacted.map((c) => c.id)).toEqual(['new', 'old']);
     expect(b.lines.sold).toHaveLength(1);
     expect(b.lines.conversation).toHaveLength(0);
-    expect(b.notCalledYet).toBe(2);
+    expect(b.lines.to_contact).toHaveLength(2);
     expect(b.closedOut).toBe(1);
-    expect(BOARD_LINES).toHaveLength(5);
+    expect(BOARD_LINES).toHaveLength(6);
   });
 });
 
@@ -123,6 +125,48 @@ describe('board stages through the API', () => {
       payload: { contactId: c.id, kind: 'appointment_set' },
     });
     expect(repos.contacts.get(c.id)?.stage).toBe('On Market');
+  });
+
+  it('an email, letter or text moves a new contact to Contacted; a logged conversation to Conversation', async () => {
+    const { a, repos } = app();
+    const ids = ['email_sent', 'letter_sent', 'text_sent'].map((kind) => {
+      const c = repos.contacts.create({ type: 'expired', firstName: kind, stage: 'Prep' });
+      return { id: c.id, kind };
+    });
+    for (const { id, kind } of ids) {
+      await a.inject({ method: 'POST', url: '/api/activities', payload: { contactId: id, kind } });
+      const c = repos.contacts.get(id);
+      expect(c?.stage).toBe('Attempting');
+      expect(c?.lastContactedAt).toBe(NOW.toISOString());
+      expect(c?.attemptCount).toBe(0); // only dials count as call attempts
+    }
+    const [emailed, mailed] = ids.map((x) => x.id) as [string, string];
+    expect(repos.contacts.get(emailed)?.emailSentAt).toBe(NOW.toISOString());
+    expect(repos.contacts.get(mailed)?.letterSentAt).toBe(NOW.toISOString());
+
+    const later = repos.contacts.create({
+      type: 'expired',
+      firstName: 'L',
+      stage: 'Agreement Signed',
+    });
+    await a.inject({
+      method: 'POST',
+      url: '/api/activities',
+      payload: { contactId: later.id, kind: 'email_sent' },
+    });
+    await a.inject({
+      method: 'POST',
+      url: '/api/activities',
+      payload: { contactId: later.id, kind: 'conversation' },
+    });
+    expect(repos.contacts.get(later.id)?.stage).toBe('Agreement Signed');
+
+    await a.inject({
+      method: 'POST',
+      url: '/api/activities',
+      payload: { contactId: emailed, kind: 'conversation' },
+    });
+    expect(repos.contacts.get(emailed)?.stage).toBe('In Conversation');
   });
 
   it('closing a listing deal moves the expired owner to Sold', async () => {

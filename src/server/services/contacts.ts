@@ -41,6 +41,8 @@ function checkStage(type: ContactType, stage: string | undefined): void {
 }
 
 /** Kinds that count as reaching out to the person. */
+const OUTREACH_KINDS = new Set<ActivityKind>(['email_sent', 'letter_sent', 'text_sent']);
+
 const CONTACTING_KINDS = new Set<Activity['kind']>([
   'dial',
   'conversation',
@@ -162,6 +164,13 @@ export type ContactService = ReturnType<typeof createContactService>;
 function stageAfter(c: Contact, kind: ActivityKind): Stage | null {
   if (c.stage === 'Do Not Contact') return null;
   if (c.type === 'expired') {
+    // An email, letter or text counts as contacting the property, same as a dial.
+    if (OUTREACH_KINDS.has(kind) && (c.stage === 'New' || c.stage === 'Prep')) return 'Attempting';
+    if (
+      kind === 'conversation' &&
+      ['New', 'Prep', 'Attempting', 'Long-Term Follow-Up'].includes(c.stage)
+    )
+      return 'In Conversation';
     const live = ['On Market', 'Sold'].includes(c.stage);
     if (
       kind === 'appointment_set' &&

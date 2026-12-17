@@ -43,7 +43,7 @@ it('shows the five lines and moves a card with the Move menu and by dragging', a
     propertyAddress: '123 Main St',
     stage: 'In Conversation',
   });
-  repos.contacts.create({ type: 'expired', firstName: 'Nora', stage: 'New' });
+  const nora = repos.contacts.create({ type: 'expired', firstName: 'Nora', stage: 'New' });
   render(
     <MemoryRouter initialEntries={['/board']}>
       <App />
@@ -54,7 +54,13 @@ it('shows the five lines and moves a card with the Move menu and by dragging', a
   for (const name of [/^Contacted/, /^Appointment/, /^On Market/, /^Sold/]) {
     expect(screen.getByRole('region', { name })).toBeInTheDocument();
   }
-  expect(screen.getByText(/1 not called yet/)).toBeInTheDocument();
+  // Nora hasn't been contacted; mailing her a letter moves her card to Contacted.
+  const notContacted = screen.getByRole('region', { name: /^Not contacted/ });
+  await userEvent.click(within(notContacted).getByRole('button', { name: 'Mailed letter: Nora' }));
+  const contacted = screen.getByRole('region', { name: /^Contacted/ });
+  expect(await within(contacted).findByText('Nora')).toBeInTheDocument();
+  expect(await screen.findByText('Letter logged.')).toBeInTheDocument();
+  expect(repos.activities.listForContact(nora.id).map((a) => a.kind)).toEqual(['letter_sent']);
 
   await userEvent.selectOptions(screen.getByLabelText('Move 123 Main St to'), 'on_market');
   const onMarket = screen.getByRole('region', { name: /^On Market/ });

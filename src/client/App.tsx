@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Route, Routes } from 'react-router-dom';
+import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { QuickAdd } from './components/QuickAdd.tsx';
 import { ContactsScreen } from './screens/Contacts.tsx';
 import { ContactDetailScreen } from './screens/ContactDetail.tsx';
@@ -39,6 +39,8 @@ function Shell() {
   const { settings, setTheme, error, refresh, bumpData } = useApp();
   const dark = settings?.theme === 'dark';
   const [quickAdd, setQuickAdd] = useState(false);
+  // The pipeline board needs the full width for its six lines.
+  const wide = useLocation().pathname === '/board';
 
   // "n" opens Quick Add from any screen, unless you're typing in a field.
   useEffect(() => {
@@ -107,7 +109,10 @@ function Shell() {
           </button>
         </div>
       </nav>
-      <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-5 py-8 md:px-10">
+      <main
+        id="main"
+        className={`mx-auto w-full min-w-0 flex-1 px-5 py-8 md:px-10 ${wide ? 'max-w-[96rem]' : 'max-w-5xl'}`}
+      >
         {error && (
           <div className="mb-6">
             <Banner tone="error">

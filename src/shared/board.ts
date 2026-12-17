@@ -1,7 +1,8 @@
-// The visual pipeline board: where each expired-listing contact sits, from first contact to sold.
+// The visual pipeline board: where each expired-listing contact sits, from not contacted yet to sold.
 import type { ContactSummary, ExpiredStage } from './types.ts';
 
 export const BOARD_LINES = [
+  'to_contact',
   'contacted',
   'conversation',
   'appointment',
@@ -11,6 +12,7 @@ export const BOARD_LINES = [
 export type BoardLine = (typeof BOARD_LINES)[number];
 
 export const BOARD_LINE_LABEL: Record<BoardLine, string> = {
+  to_contact: 'Not contacted',
   contacted: 'Contacted',
   conversation: 'Conversation',
   appointment: 'Appointment',
@@ -20,6 +22,7 @@ export const BOARD_LINE_LABEL: Record<BoardLine, string> = {
 
 /** The stage a card gets when you move it onto a line. */
 export const BOARD_LINE_STAGE: Record<BoardLine, ExpiredStage> = {
+  to_contact: 'Prep',
   contacted: 'Attempting',
   conversation: 'In Conversation',
   appointment: 'Listing Appointment Set',
@@ -28,6 +31,8 @@ export const BOARD_LINE_STAGE: Record<BoardLine, ExpiredStage> = {
 };
 
 const LINE_OF_STAGE: Partial<Record<string, BoardLine>> = {
+  New: 'to_contact',
+  Prep: 'to_contact',
   Attempting: 'contacted',
   'Long-Term Follow-Up': 'contacted',
   'In Conversation': 'conversation',
@@ -45,7 +50,7 @@ export const STAGE_TAG: Partial<Record<string, string>> = {
   'Agreement Signed': 'Agreement signed',
 };
 
-/** The board line for a contact, or null when it isn't on the board (not called yet, dead, DNC, not an expired). */
+/** The board line for a contact, or null when it isn't on the board (dead, DNC, not an expired). */
 export function boardLine(c: Pick<ContactSummary, 'type' | 'stage'>): BoardLine | null {
   if (c.type !== 'expired') return null;
   return LINE_OF_STAGE[c.stage] ?? null;
@@ -53,8 +58,7 @@ export function boardLine(c: Pick<ContactSummary, 'type' | 'stage'>): BoardLine 
 
 export interface Board {
   lines: Record<BoardLine, ContactSummary[]>;
-  /** Expired contacts not on the board: not called yet (New, Prep) and Dead / Do Not Contact. */
-  notCalledYet: number;
+  /** Expired contacts not on the board: Dead and Do Not Contact. */
   closedOut: number;
 }
 
@@ -64,17 +68,15 @@ export function buildBoard(contacts: ContactSummary[]): Board {
     BoardLine,
     ContactSummary[]
   >;
-  let notCalledYet = 0;
   let closedOut = 0;
   for (const c of contacts) {
     if (c.type !== 'expired' || c.archived) continue;
     const line = boardLine(c);
     if (line) lines[line].push(c);
-    else if (c.stage === 'New' || c.stage === 'Prep') notCalledYet++;
     else closedOut++;
   }
   for (const l of BOARD_LINES) {
     lines[l].sort((a, b) => (b.lastContactedAt ?? '').localeCompare(a.lastContactedAt ?? ''));
   }
-  return { lines, notCalledYet, closedOut };
+  return { lines, closedOut };
 }
